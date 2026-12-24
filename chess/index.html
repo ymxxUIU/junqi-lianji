@@ -449,10 +449,10 @@ var COUNT={1:1,2:1,3:2,4:2,5:2,6:2,7:3,8:3,9:3,10:2,11:3,12:1};
 var VAL={1:100,2:85,3:65,4:48,5:36,6:26,7:16,8:11,9:9,10:50,11:22,12:1000};
 
 var LEVELS={
- 1:{noise:72,def:0,   camp:0,    mine:0,   flipCost:0, beam:0},
- 2:{noise:16,def:0,   camp:0.55, mine:1.0, flipCost:7, beam:0},
- 3:{noise:7, def:0.75,camp:0.85, mine:1.2, flipCost:5, beam:10},
- 4:{noise:0, def:1.0, camp:1.0,  mine:1.35,flipCost:4, beam:7}
+ 1:{noise:60, def:0,    camp:0.25, mine:0.35, flipCost:0,   atk:0.25, repeat:5,  beam:0},
+ 2:{noise:14, def:0.55, camp:0.70, mine:0.90, flipCost:4,   atk:0.85, repeat:14, beam:6},
+ 3:{noise:6,  def:0.82, camp:0.90, mine:1.10, flipCost:2.5, atk:1.0,  repeat:16, beam:10},
+ 4:{noise:0,  def:1.0,  camp:1.0,  mine:1.25, flipCost:1.5, atk:1.15, repeat:16, beam:8}
 };
 
 /* ================= 多语言 ================= */
@@ -739,6 +739,7 @@ function newGame(){
   S.noProgress=0; S.flips=0; S.log=[]; S.busy=false; H=[]; OPT=null;
   S.dice={h:0,g:0,done:false,w:-1};
   S.init=packCells(S.cells);
+  AIPREV.from=-1; AIPREV.to=-1;
   RP=null;
   addLog({k:'start'});
   render();
@@ -753,6 +754,7 @@ function snapshot(){
 function restore(str){
   var o=JSON.parse(str);
   S.cells=o.c; S.turnSeat=o.t; S.sides=o.sd; S.phase=o.ph; S.winner=o.w; S.noProgress=o.np; S.flips=o.fl|0; if(o.ini) S.init=o.ini.slice(); S.log=o.lg; S.sel=-1;
+  AIPREV.from=-1; AIPREV.to=-1;
 }
 
 var FLIP_GUARD=10;   // 开局保护：前 10 次翻牌不会翻出军旗
@@ -871,46 +873,144 @@ function scheduleAI(){
 }
 
 /* ================= AI ================= */
-function threatMap(side){
-  var m={}, i, j, p, tg;
+var AIPREV={from:-1, to:-1};   // 电脑上一步（防原地来回磨棋）
+var ADJ=null;
+function buildAdj(){
+  var a=[], i, j, o, rs, nb;
+  for(i=0;i<N;i++){
+    o={};
+    rs=roadSteps(i);
+    for(j=0;j<rs.length;j++){ if(rs[j]>=0 && rs[j]<N) o[rs[j]]=1; }
+    if(RAIL[i]){
+      nb=orth(i);
+      for(j=0;j<nb.length;j++){ if(nb[j]>=0 && nb[j]<N && railOK(i,nb[j])) o[nb[j]]=1; }
+    }
+    a.push(Object.keys(o).map(Number));
+  }
+  return a;
+}
+function bfsDist(target){
+  if(!ADJ) ADJ=buildAdj();
+  var dist=new Array(N), q=[target], h=0, i, u, nb, v;
+  for(i=0;i<N;i++) dist[i]=999;
+  dist[target]=0;
+  while(h<q.length){
+    u=q[h++]; nb=ADJ[u];
+    for(i=0;i<nb.length;i++){ v=nb[i]; if(dist[v]>dist[u]+1){ dist[v]=dist[u]+1; q.push(v); } }
+  }
+  return dist;
+}
+/* 只比军衔：返回 eat / die / both / clear / flag */
+function bt(ak, dk){
+  if(dk===12) return 'flag';
+  if(ak===10 || dk===10) return 'both';
+  if(dk===11) return ak===9 ? 'clear' : 'die';
+  if(ak===dk) return 'both';
+  return ak<dk ? 'eat' : 'die';
+}
+/* 已翻开的敌方棋子下一步能打到哪些格子 */
+function attackMap(side){
+  var m={}, i, j, p, tg, t;
   for(i=0;i<N;i++){
     p=S.cells[i];
-    if(!p||!p.open||p.side===side) continue;
-    if(p.k===11||p.k===12) continue;
+    if(!p || !p.open || p.side===side) continue;
+    if(p.k===11 || p.k===12) continue;
     tg=legalTargets(i);
-    for(j=0;j<tg.length;j++) m[tg[j]]=Math.max(m[tg[j]]||0, VAL[p.k]);
+    for(j=0;j<tg.length;j++){
+      t=tg[j]; if(CAMP[t]) continue;
+      if(!m[t]) m[t]=[];
+      m[t].push(p.k);
+    }
   }
   return m;
 }
-function moveScore(mv,side,cfg,thr){
-  var a=S.cells[mv.from], d=S.cells[mv.to], sc=0, res;
-  if(d){
-    res=preview(a,d);
-    if(res==='eat') sc+=VAL[d.k];
-    else if(res==='die') sc-=VAL[a.k]*1.1;
-    else if(res==='both') sc+=VAL[d.k]-VAL[a.k];
-    else if(res==='clear') sc+=VAL[11]*cfg.mine;
-    else if(res==='flag') sc+=1000;
+/* 我方 k 级棋子站在 cell 上，会被敌方吃掉多少分（0 = 安全；行营里安全） */
+function dangerAt(am, cell, k){
+  if(CAMP[cell]) return 0;
+  var list=am[cell]; if(!list) return 0;
+  var worst=0, mine=VAL[k], i, r, loss;
+  for(i=0;i<list.length;i++){
+    r=bt(list[i], k); loss=0;
+    if(r==='eat') loss=mine;
+    else if(r==='both'){ loss=mine-VAL[list[i]]*0.7; if(loss<0) loss=0; }
+    else if(r==='flag') loss=100000;
+    if(loss>worst) worst=loss;
   }
-  if(CAMP[mv.to]) sc+=cfg.camp*10 - (thr[mv.to]||0)*(1-cfg.camp);
-  else sc-=(thr[mv.to]||0)*0.55*cfg.def;
-  if(CAMP[mv.from] && !CAMP[mv.to]) sc-=cfg.camp*5;
-  if(RAIL[mv.to]) sc+=1.2;
-  var r=Math.floor(mv.to/COLS);
-  if(side===S.sides[1]) sc += (side==='b'? r*0.25 : (11-r)*0.25);
+  return worst;
+}
+function moveScore(mv, side, cfg, ctx){
+  var a=S.cells[mv.from], d=S.cells[mv.to], sc=0, res=null;
+  if(d){
+    res=bt(a.k, d.k);
+    if(res==='flag') return 100000;
+    if(res==='eat') sc+=VAL[d.k];
+    else if(res==='die') sc-=VAL[a.k]*1.2;
+    else if(res==='both') sc+=VAL[d.k]-VAL[a.k]*1.1;
+    else if(res==='clear') sc+=VAL[11]*cfg.mine;
+  }
+  var am=ctx.am;
+  var before=dangerAt(am, mv.from, a.k);
+  var after=CAMP[mv.to] ? 0 : dangerAt(am, mv.to, a.k);
+  if(cfg.def>0){
+    sc-=after*0.55*cfg.def;
+    if(before>after) sc+=(before-after)*0.42*cfg.def;
+  }
+  if(CAMP[mv.to]) sc+=cfg.camp*2.0;
+  if(CAMP[mv.from] && !CAMP[mv.to] && before<=0) sc-=cfg.camp*2.4;
+  if(RAIL[mv.to]) sc+=0.8;
+  if(cfg.atk>0){
+    var w=0.45+VAL[a.k]/130, prog, i, e, track, best, gain;
+    if(ctx.flag>=0){
+      prog=ctx.distF[mv.from]-ctx.distF[mv.to];
+      sc+=prog*cfg.atk*5.5*w;               // 往已知的敌方军旗推进
+    } else if(ctx.prey.length){
+      best=0;
+      for(i=0;i<ctx.prey.length;i++){
+        e=ctx.prey[i];
+        if(bt(a.k, e.k)!=='eat' && bt(a.k, e.k)!=='clear') continue;
+        track=ctx.distE[e.cell];
+        prog=track[mv.from]-track[mv.to];
+        gain=prog*(0.75+VAL[e.k]/160);
+        if(gain>best) best=gain;
+      }
+      sc+=best*cfg.atk*2.6;                 // 主动靠近能吃得掉的敌子
+    }
+  }
+  if(mv.from===AIPREV.to && mv.to===AIPREV.from) sc-=(cfg.repeat||14);
   return sc;
 }
-function flipScore(f,side,cfg){
-  return 2.5 - cfg.flipCost + (Math.random()-0.5)*cfg.noise*0.5;
+function flipScore(f, side, cfg, ctx){
+  var bonus = ctx.ownMov<2 ? 15 : (ctx.ownMov<4 ? 6 : 0);
+  return 2 + bonus - cfg.flipCost + (Math.random()-0.5)*cfg.noise*0.6;
 }
 function aiTurn(){
   if(S.phase!=='play') return;
   var cfg=LEVELS[S.level], side=S.sides[1];
   var acts=allActions(side);
   if(!acts.flips.length && !acts.moves.length){ afterAction(); return; }
-  var thr=threatMap(side), cand=[], i, sc;
-  for(i=0;i<acts.moves.length;i++){ var mv=acts.moves[i]; sc=moveScore(mv,side,cfg,thr)+(Math.random()-0.5)*cfg.noise; cand.push({a:'move',from:mv.from,to:mv.to,sc:sc}); }
-  for(i=0;i<acts.flips.length;i++){ var f=acts.flips[i]; cand.push({a:'flip', i:f.i, sc:flipScore(f,side,cfg)}); }
+  var i, sc, p, flag=-1, ownMov=0;
+  for(i=0;i<N;i++){
+    p=S.cells[i]; if(!p || !p.open) continue;
+    if(p.side!==side){ if(p.k===12 && flag<0) flag=i; }
+    else if(p.k!==11 && p.k!==12) ownMov++;
+  }
+  var ctx={am:attackMap(side), flag:flag, distF:(flag>=0 ? bfsDist(flag) : null), distE:{}, prey:[], ownMov:ownMov};
+  if(flag<0){
+    for(i=0;i<N;i++){
+      p=S.cells[i];
+      if(p && p.open && p.side!==side && p.k!==11 && p.k!==12){ ctx.distE[i]=bfsDist(i); ctx.prey.push({cell:i, k:p.k}); }
+    }
+  }
+  var cand=[];
+  for(i=0;i<acts.moves.length;i++){
+    var mv=acts.moves[i];
+    sc=moveScore(mv, side, cfg, ctx)+(Math.random()-0.5)*cfg.noise;
+    cand.push({a:'move', from:mv.from, to:mv.to, sc:sc});
+  }
+  for(i=0;i<acts.flips.length;i++){
+    var f=acts.flips[i];
+    cand.push({a:'flip', i:f.i, sc:flipScore(f, side, cfg, ctx)+(Math.random()-0.5)*cfg.noise*0.4});
+  }
   cand.sort(function(x,y){ return y.sc-x.sc; });
 
   var pick=cand[0];
@@ -920,25 +1020,25 @@ function aiTurn(){
       var C=beam[i], v=C.sc;
       if(C.a==='move'){
         var undo=tryApply(C);
-        if(S.phase==='over'){ v = (S.winner===side)? 1e6 : -1e6; }
-        else { v = C.sc - bestOppGain(other(side))*cfg.def; }
+        if(S.phase==='over'){ v = (S.winner===side) ? 1e6 : -1e6; }
+        else { v = C.sc - bestOppGain(other(side))*cfg.def*0.85; }
         undoApply(undo);
       }
       if(v>bestV){ bestV=v; best=C; }
     }
-    pick=best||cand[0];
+    pick=best || cand[0];
   }
 
-  if(pick.a==='flip') doFlip(pick.i);
-  else doMove(pick.from, pick.to);
+  if(pick.a==='flip'){ AIPREV.from=-1; AIPREV.to=-1; doFlip(pick.i); }
+  else { AIPREV.from=pick.from; AIPREV.to=pick.to; doMove(pick.from, pick.to); }
 }
 function tryApply(C){
   var a=S.cells[C.from], d=S.cells[C.to];
-  var u={from:C.from,to:C.to,a:a,d:d,phase:S.phase,winner:S.winner};
+  var u={from:C.from, to:C.to, a:a, d:d, phase:S.phase, winner:S.winner};
   if(!d){ S.cells[C.to]=a; S.cells[C.from]=null; }
   else {
-    var res=preview(a,d);
-    if(res==='eat'||res==='clear'||res==='flag'){ S.cells[C.to]=a; S.cells[C.from]=null; if(res==='flag'){S.phase='over';S.winner=a.side;} }
+    var res=bt(a.k, d.k);
+    if(res==='eat' || res==='clear' || res==='flag'){ S.cells[C.to]=a; S.cells[C.from]=null; if(res==='flag'){ S.phase='over'; S.winner=a.side; } }
     else if(res==='die'){ S.cells[C.from]=null; }
     else if(res==='both'){ S.cells[C.from]=null; S.cells[C.to]=null; }
   }
@@ -948,14 +1048,14 @@ function undoApply(u){
   S.cells[u.from]=u.a; S.cells[u.to]=u.d; S.phase=u.phase; S.winner=u.winner;
 }
 function bestOppGain(side){
-  var acts=allActions(side), best=0, i;
+  var acts=allActions(side), best=0, i, mv, d, res, v;
   for(i=0;i<acts.moves.length;i++){
-    var mv=acts.moves[i], d=S.cells[mv.to];
+    mv=acts.moves[i]; d=S.cells[mv.to];
     if(!d) continue;
-    var res=preview(S.cells[mv.from], d), v=0;
-    if(res==='eat') v=VAL[d.k];
-    else if(res==='both') v=Math.max(0, VAL[d.k]-VAL[S.cells[mv.from].k]);
-    else if(res==='flag') v=800;
+    res=bt(S.cells[mv.from].k, d.k); v=0;
+    if(res==='flag') v=100000;
+    else if(res==='eat') v=VAL[d.k];
+    else if(res==='both') v=Math.max(0, VAL[d.k]-VAL[S.cells[mv.from].k]*0.6);
     else if(res==='clear') v=VAL[11];
     if(v>best) best=v;
   }
