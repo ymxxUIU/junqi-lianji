@@ -500,7 +500,7 @@ var L={
   logDraw:'连续 30 手无翻子无吃子，和棋。',
   logYouWin:'你夺得军旗，胜利！', logYouLose:'你的军旗被夺，失败。',
   logYouLose2:'你已无棋可走，失败。', logYouWin2:'对方无棋可走，你赢了！',
-  rulesHtml:'<b>翻棋玩法</b>：开局 50 枚全暗，轮到你时先翻一枚 —— <b>翻开的颜色就成了你的阵营</b>。<br><b>先手</b>：联机开局双方各掷一次骰子，掷几点比几点，点数大的一方先翻；点数相同重掷。<br><b>能吃谁</b>：司令 &gt; 军长 &gt; 师长 &gt; 旅长 &gt; 团长 &gt; 营长 &gt; 连长 &gt; 排长 &gt; 工兵；同级同亡；炸弹碰谁都同亡。<br><b>特殊</b>：工兵碰地雷可以排雷，其他子撞地雷必亡；地雷和军旗不能移动；夺得军旗即胜。<br><b>行营</b>（圆圈）里的子不会被吃，从行营可以斜着走。<br><b>铁路</b>（黑白相间）可沿直线滑行任意格，遇子则停。<br><b>联机</b>：一人创建房间得到 6 位房间码，另一人输入即可对战，双方各看各的手机。'
+  rulesHtml:'<b>翻棋玩法</b>：开局 50 枚全暗，轮到你时先翻一枚 —— <b>翻开的颜色就成了你的阵营</b>。<br><b>先手</b>：联机开局双方各掷一次骰子，掷几点比几点，点数大的一方先翻；点数相同重掷。<br><b>能吃谁</b>：司令 &gt; 军长 &gt; 师长 &gt; 旅长 &gt; 团长 &gt; 营长 &gt; 连长 &gt; 排长 &gt; 工兵；同级同亡；炸弹碰谁都同亡。<br><b>特殊</b>：工兵碰地雷可以排雷，其他子撞地雷必亡；地雷和军旗不能移动；夺得军旗即胜。<br><b>开局保护</b>：前 10 次翻牌不会翻出军旗（翻到军旗会自动和另一枚暗子换位）。<br><b>行营</b>（圆圈）里的子不会被吃，从行营可以斜着走。<br><b>铁路</b>（黑白相间）可沿直线滑行任意格，遇子则停。<br><b>联机</b>：一人创建房间得到 6 位房间码，另一人输入即可对战，双方各看各的手机。'
  },
  en:{
   title:'Army Chess <i>·</i> Online', lang:'Language', level:'Level', rules:'How to play',
@@ -545,7 +545,7 @@ var L={
   logDraw:'30 plies without flip or capture — draw.',
   logYouWin:'You took the flag. Victory!', logYouLose:'Your flag was taken. Defeat.',
   logYouLose2:'You have no legal move. Defeat.', logYouWin2:'Rival has no legal move. You win!',
-  rulesHtml:'<b>Flip variant</b>: 50 hidden pieces. Your first flip sets <b>your colour</b>.<br><b>First move</b>: online, both sides roll a die — the higher number flips first; equal rolls go again.<br><b>Rank</b>: Marshal &gt; Gen &gt; MajG &gt; Brig &gt; Col &gt; Maj &gt; Capt &gt; Lt &gt; Eng. Equal ranks both die; bombs kill both sides.<br><b>Special</b>: only engineers clear mines — everyone else dies on them. Mines and the flag never move. Capture the flag to win.<br><b>Camps</b> (circles) are safe and allow diagonal steps.<br><b>Railways</b> (black/white) let a piece slide any distance along the line.<br><b>Online</b>: one player creates a room and shares the 6-char code; the other joins it.'
+  rulesHtml:'<b>Flip variant</b>: 50 hidden pieces. Your first flip sets <b>your colour</b>.<br><b>First move</b>: online, both sides roll a die — the higher number flips first; equal rolls go again.<br><b>Rank</b>: Marshal &gt; Gen &gt; MajG &gt; Brig &gt; Col &gt; Maj &gt; Capt &gt; Lt &gt; Eng. Equal ranks both die; bombs kill both sides.<br><b>Special</b>: only engineers clear mines — everyone else dies on them. Mines and the flag never move. Capture the flag to win.<br><b>Opening shield</b>: the flag cannot be revealed in the first 10 flips (it swaps with another hidden piece).<br><b>Camps</b> (circles) are safe and allow diagonal steps.<br><b>Railways</b> (black/white) let a piece slide any distance along the line.<br><b>Online</b>: one player creates a room and shares the 6-char code; the other joins it.'
  },
  ja:{
   title:'軍棋 <i>·</i> オンライン', lang:'言語', level:'難易度', rules:'ルール',
@@ -590,7 +590,7 @@ var L={
   logDraw:'30手進展なし — 引き分け。',
   logYouWin:'軍旗を奪って勝利！', logYouLose:'軍旗を奪われて敗北。',
   logYouLose2:'打てる手がなく敗北。', logYouWin2:'相手に打てる手がなく勝利！',
-  rulesHtml:'<b>めくり軍棋</b>：50枚すべて伏せ。最初にめくった色が<b>あなたの陣営</b>。<br><b>先手</b>：対戦では開始時に双方がサイコロを振り、出た目の大きい方が先にめくります。同じ目なら振り直し。<br><b>強さ</b>：司令官 &gt; 軍長 &gt; 師長 &gt; 旅長 &gt; 団長 &gt; 営長 &gt; 連長 &gt; 排長 &gt; 工兵。同格は相打ち、爆弾はどちらも消える。<br><b>特殊</b>：地雷は工兵だけが除去できる。地雷と軍旗は動かない。軍旗を取れば勝ち。<br><b>行営</b>（丸）は安全で斜め移動ができる。<br><b>鉄道</b>（白黒）は線上を何マスでも滑れる。<br><b>対戦</b>：一人が部屋を作って6桁コードを送り、相手が入力して入室します。'
+  rulesHtml:'<b>めくり軍棋</b>：50枚すべて伏せ。最初にめくった色が<b>あなたの陣営</b>。<br><b>先手</b>：対戦では開始時に双方がサイコロを振り、出た目の大きい方が先にめくります。同じ目なら振り直し。<br><b>強さ</b>：司令官 &gt; 軍長 &gt; 師長 &gt; 旅長 &gt; 団長 &gt; 営長 &gt; 連長 &gt; 排長 &gt; 工兵。同格は相打ち、爆弾はどちらも消える。<br><b>特殊</b>：地雷は工兵だけが除去できる。地雷と軍旗は動かない。軍旗を取れば勝ち。<br><b>序盤保護</b>：最初の10回のめくりでは軍旗は出ません（別の伏せ駒と入れ替わります）。<br><b>行営</b>（丸）は安全で斜め移動ができる。<br><b>鉄道</b>（白黒）は線上を何マスでも滑れる。<br><b>対戦</b>：一人が部屋を作って6桁コードを送り、相手が入力して入室します。'
  }
 };
 var LANGS=['zh','en','ja'], LANGNAME={zh:'中文',en:'English',ja:'日本語'};
@@ -599,7 +599,7 @@ var LANGS=['zh','en','ja'], LANGNAME={zh:'中文',en:'English',ja:'日本語'};
 var S={
   cells:new Array(N).fill(null),
   turnSeat:0, sides:[null,null],
-  sel:-1, phase:'play', winner:null, noProgress:0,
+  sel:-1, phase:'play', winner:null, noProgress:0, flips:0,
   log:[], lang:'zh', level:2, busy:false,
   mode:'ai', seat:0,
   dice:{h:0, g:0, done:false, w:-1},
@@ -736,7 +736,7 @@ function newGame(){
   for(i=idx.length-1;i>0;i--){ var j2=Math.floor(Math.random()*(i+1)); var t2=idx[i]; idx[i]=idx[j2]; idx[j2]=t2; }
   for(i=0;i<idx.length;i++) S.cells[idx[i]]=deck[i];
   S.turnSeat=0; S.sides=[null,null]; S.sel=-1; S.phase='play'; S.winner=null;
-  S.noProgress=0; S.log=[]; S.busy=false; H=[]; OPT=null;
+  S.noProgress=0; S.flips=0; S.log=[]; S.busy=false; H=[]; OPT=null;
   S.dice={h:0,g:0,done:false,w:-1};
   S.init=packCells(S.cells);
   RP=null;
@@ -748,18 +748,39 @@ function newGame(){
 var LOGVER=0;   // 战报版本号：每加一条就 +1（战报满 100 条后长度不再变，要靠它判断“有新内容”）
 function addLog(e){ S.log.push(e); if(S.log.length>100) S.log.shift(); LOGVER++; }
 function snapshot(){
-  return JSON.stringify({c:S.cells,t:S.turnSeat,sd:S.sides,ph:S.phase,w:S.winner,np:S.noProgress,lg:S.log});
+  return JSON.stringify({c:S.cells,t:S.turnSeat,sd:S.sides,ph:S.phase,w:S.winner,np:S.noProgress,fl:S.flips,ini:S.init,lg:S.log});
 }
 function restore(str){
   var o=JSON.parse(str);
-  S.cells=o.c; S.turnSeat=o.t; S.sides=o.sd; S.phase=o.ph; S.winner=o.w; S.noProgress=o.np; S.log=o.lg; S.sel=-1;
+  S.cells=o.c; S.turnSeat=o.t; S.sides=o.sd; S.phase=o.ph; S.winner=o.w; S.noProgress=o.np; S.flips=o.fl|0; if(o.ini) S.init=o.ini.slice(); S.log=o.lg; S.sel=-1;
 }
 
+var FLIP_GUARD=10;   // 开局保护：前 10 次翻牌不会翻出军旗
+function pickGuardSwap(i){
+  var cand=[], j, c;
+  for(j=0;j<N;j++){
+    c=S.cells[j];
+    if(j!==i && c && !c.open && c.k!==12) cand.push(j);
+  }
+  if(!cand.length) return -1;
+  return cand[Math.floor(Math.random()*cand.length)];
+}
 function doFlip(i){
   var p=S.cells[i];
   if(!p || p.open) return;
   H.push(snapshot());
   var seat=S.turnSeat;
+  // 开局保护：若翻到军旗，把它跟另一枚暗着的非军旗子换位，再照常翻开——玩家看不出，位置也不泄露
+  if(p.k===12 && (S.flips|0)<FLIP_GUARD){
+    var sw=pickGuardSwap(i);
+    if(sw>=0){
+      var q=S.cells[sw];
+      S.cells[i]=q; S.cells[sw]=p;
+      if(S.init){ var tmp=S.init[i]; S.init[i]=S.init[sw]; S.init[sw]=tmp; }
+      p=q;
+    }
+  }
+  S.flips=(S.flips|0)+1;
   p.open=true;
   if(S.sides[0]===null && S.sides[1]===null){ S.sides[seat]=p.side; S.sides[1-seat]=other(p.side); }
   S.noProgress=0;
@@ -1101,7 +1122,7 @@ function unpackCells(pack){
 function packState(){
   return {
     c:packCells(S.cells),
-    ts:S.turnSeat, sd:S.sides.slice(), ph:S.phase, w:S.winner, np:S.noProgress, lg:S.log.slice(),
+    ts:S.turnSeat, sd:S.sides.slice(), ph:S.phase, w:S.winner, np:S.noProgress, fl:S.flips, lg:S.log.slice(),
     dd:{h:S.dice.h, g:S.dice.g, done:S.dice.done, w:S.dice.w},
     ini:S.init
   };
@@ -1111,7 +1132,7 @@ function applyState(st){
   OPT=null;
   S.cells=unpackCells(st.c);
   S.turnSeat=st.ts; S.sides=st.sd.slice(); S.phase=st.ph; S.winner=st.w;
-  S.noProgress=st.np; S.log=st.lg.slice(); S.sel=-1;
+  S.noProgress=st.np; S.flips=st.fl|0; S.log=st.lg.slice(); S.sel=-1;
   if(S.log.length){
     var fxS=JSON.stringify(S.log[S.log.length-1]);
     if(FXSYNC && fxS!==FXSYNC) fxByEntry(S.log[S.log.length-1]);
@@ -1417,7 +1438,7 @@ function joinRoom(){
   S.net.outSeq=0; S.net.inSeq=-1; S.net.lastOpp=0; S.net.hostGone=false; S.net.actSeq=0; S.net.lastGuestAct=0;
   S.net.joinAt=Date.now(); S.net.toldNoHost=false; S.net.toldFull=0; S.net.gotFull=false;
   S.cells=new Array(N).fill(null); S.sides=[null,null]; S.phase='play'; S.winner=null;
-  S.turnSeat=0; S.noProgress=0; S.log=[{k:'joinWait'}]; S.sel=-1;
+  S.turnSeat=0; S.noProgress=0; S.flips=0; S.log=[{k:'joinWait'}]; S.sel=-1;
   S.dice={h:0,g:0,done:false,w:-1};
   render(); renderNet();
   NET.open(roomTopic(code), function(){
@@ -2002,7 +2023,7 @@ document.getElementById('btnModeNet').addEventListener('click', function(){
   if(S.mode==='net') return;
   S.mode='net'; S.seat=1; S.net.inRoom=false; S.net.role=null;
   S.cells=new Array(N).fill(null); S.sides=[null,null]; S.phase='play'; S.winner=null;
-  S.turnSeat=0; S.noProgress=0; S.log=[]; S.sel=-1; H=[];
+  S.turnSeat=0; S.noProgress=0; S.flips=0; S.log=[]; S.sel=-1; H=[];
   S.dice={h:0,g:0,done:false,w:-1};
   render(); renderNet();
 });
