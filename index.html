@@ -784,18 +784,23 @@ function doMove(from,to){
     if(res==='eat'){
       addLog({k:'eat', seat:seat, pk:a.k, s:d.side, pk2:d.k, mv:{a:'m', f:from, t:to, r:'take'}});
       S.cells[to]=a; S.cells[from]=null; sfx('eat'); S.noProgress=0;
+      fxSpawn(to,'吃 '+pieceName(d.k),'eat');
     } else if(res==='die'){
       addLog({k:'die', seat:seat, pk:a.k, s:d.side, pk2:d.k, mv:{a:'m', f:from, t:to, r:'die'}});
       S.cells[from]=null; sfx('die'); S.noProgress=0;
+      fxSpawn(to,'被吃','die');
     } else if(res==='both'){
       addLog({k:'both', seat:seat, pk:a.k, s:d.side, pk2:d.k, mv:{a:'m', f:from, t:to, r:'both'}});
       S.cells[from]=null; S.cells[to]=null; sfx('both'); S.noProgress=0;
+      fxSpawn(to,'同亡','both');
     } else if(res==='clear'){
       addLog({k:'clear', seat:seat, mv:{a:'m', f:from, t:to, r:'take'}});
       S.cells[to]=a; S.cells[from]=null; sfx('clear'); S.noProgress=0;
+      fxSpawn(to,'排雷','clear');
     } else if(res==='flag'){
       addLog({k:'flag', seat:seat, mv:{a:'m', f:from, t:to, r:'take'}});
       S.cells[to]=a; S.cells[from]=null; sfx('flag'); S.noProgress=0;
+      fxSpawn(to,'夺旗','flag');
       S.phase='over'; S.winner=a.side;
     }
   }
@@ -1101,11 +1106,17 @@ function packState(){
     ini:S.init
   };
 }
+var FXSYNC='';
 function applyState(st){
   OPT=null;
   S.cells=unpackCells(st.c);
   S.turnSeat=st.ts; S.sides=st.sd.slice(); S.phase=st.ph; S.winner=st.w;
   S.noProgress=st.np; S.log=st.lg.slice(); S.sel=-1;
+  if(S.log.length){
+    var fxS=JSON.stringify(S.log[S.log.length-1]);
+    if(FXSYNC && fxS!==FXSYNC) fxByEntry(S.log[S.log.length-1]);
+    FXSYNC=fxS;
+  }
   if(st.ini) S.init=st.ini.slice();
   if(st.dd) S.dice={h:st.dd.h|0, g:st.dd.g|0, done:!!st.dd.done, w:(st.dd.w|0)};
   else S.dice={h:0,g:0,done:true,w:-1};   // 老版本房主没有骰子，别把人卡住
@@ -1464,34 +1475,17 @@ function ensureLayers(){
   if(!STATIC) STATIC=buildStatic();
   SVG.innerHTML=STATIC+'<g id="dyn"></g><g id="hit">'+buildHit()+'</g>';
   DYN=SVG.querySelector('#dyn'); HIT=SVG.querySelector('#hit');
-  DYNSTR=null; FXSEEN=0; FXREF=null; FXLAST='';
+  DYNSTR=null;
 }
 
-/* 吃子飘字：跟象棋同一套——棋盘上飘出「吃 连长」，1.5 秒淡出 */
-var FXSEEN=0, FXREF=null, FXLAST='';
-function fxFromLog(){
-  if(!S.log || !S.log.length){ FXREF=S.log; FXSEEN=0; FXLAST=''; return; }
-  var L=S.log.length, sig=JSON.stringify(S.log[L-1]), from;
-  if(RP){ FXREF=S.log; FXSEEN=L; FXLAST=sig; return; }
-  if(S.log===FXREF && L===FXSEEN){
-    if(sig===FXLAST) return;            // 战报没变
-    from=L-1;                           // 已滚满 100 条（长度不变）：只有最后一条是新的
-  } else if(S.log===FXREF && L>FXSEEN){
-    from=FXSEEN;                        // 正常追加
-  } else {
-    if(sig===FXLAST){ FXREF=S.log; FXSEEN=L; return; }   // 撤销/回退，没新内容
-    from=L-1;                           // 同步状态/换局：只认最新一条
-  }
-  for(var n=from;n<L;n++){
-    var e=S.log[n];
-    if(!e || !e.mv || e.mv.t==null) continue;
-    if(e.k==='eat') fxSpawn(e.mv.t,'吃 '+pieceName(e.pk2),'eat');
-    else if(e.k==='die') fxSpawn(e.mv.t,'被吃','die');
-    else if(e.k==='both') fxSpawn(e.mv.t,'同亡','both');
-    else if(e.k==='clear') fxSpawn(e.mv.t,'排雷','clear');
-    else if(e.k==='flag') fxSpawn(e.mv.t,'夺旗','flag');
-  }
-  FXREF=S.log; FXSEEN=L; FXLAST=sig;
+/* 吃子飘字：纯装饰——落子动作发生时直接弹出，1.5 秒淡出，不依赖战报，也不写战报 */
+function fxByEntry(e){
+  if(!e || !e.mv || e.mv.t==null) return;
+  if(e.k==='eat') fxSpawn(e.mv.t,'吃 '+pieceName(e.pk2),'eat');
+  else if(e.k==='die') fxSpawn(e.mv.t,'被吃','die');
+  else if(e.k==='both') fxSpawn(e.mv.t,'同亡','both');
+  else if(e.k==='clear') fxSpawn(e.mv.t,'排雷','clear');
+  else if(e.k==='flag') fxSpawn(e.mv.t,'夺旗','flag');
 }
 function fxSpawn(i, txt, kind){
   var host=document.querySelector('.boardBox');
@@ -1509,21 +1503,6 @@ function fxSpawn(i, txt, kind){
   d.style.left=px+'px'; d.style.top=py+'px';
   layer.appendChild(d);
   setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); }, 1600);
-}
-function fxFromLog(){
-  if(!S.log) return;
-  if(S.log.length<FXSEEN) FXSEEN=S.log.length;
-  if(RP){ FXSEEN=S.log.length; return; }
-  for(var n=FXSEEN;n<S.log.length;n++){
-    var e=S.log[n];
-    if(!e || !e.mv || e.mv.t==null) continue;
-    if(e.k==='eat') fxSpawn(e.mv.t,'吃 '+pieceName(e.pk2),'eat');
-    else if(e.k==='die') fxSpawn(e.mv.t,'被吃','die');
-    else if(e.k==='both') fxSpawn(e.mv.t,'同亡','both');
-    else if(e.k==='clear') fxSpawn(e.mv.t,'排雷','clear');
-    else if(e.k==='flag') fxSpawn(e.mv.t,'夺旗','flag');
-  }
-  FXSEEN=S.log.length;
 }
 
 function buildStatic(){
@@ -1660,7 +1639,6 @@ function render(){
 
   ensureLayers();
   if(dyn!==DYNSTR){ DYN.innerHTML=dyn; DYNSTR=dyn; }
-  fxFromLog();
   paintTexts();
   renderLog();
   paintDice();
