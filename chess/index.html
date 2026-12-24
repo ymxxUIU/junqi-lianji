@@ -154,7 +154,7 @@
   .mk{stroke:none}
   .mk-eat{fill:#2e7d32}.mk-die{fill:#c62828}.mk-both{fill:#ef6c00}.mk-clear{fill:#1565c0}.mk-flag{fill:#b8860b}
   .mkt{fill:#fff;font-weight:700;text-anchor:middle;font-size:10.5px;font-family:inherit;pointer-events:none}
-  .fxt{font-weight:800;text-anchor:middle;font-size:16px;font-family:inherit;pointer-events:none;
+  .fxt{font-weight:800;text-anchor:middle;font-size:20px;font-family:inherit;pointer-events:none;
     paint-order:stroke;stroke:#fffdf6;stroke-width:3.6px;stroke-linejoin:round}
   .fxt-eat{fill:#c0392b}.fxt-die{fill:#6b6b6b}.fxt-both{fill:#e2631a}.fxt-clear{fill:#1565c0}.fxt-flag{fill:#b8860b}
 
@@ -1468,13 +1468,13 @@ function fxSpawn(i, txt, kind){
   tx.textContent=txt;
   var an=document.createElementNS(NS,'animateTransform');
   an.setAttribute('attributeName','transform'); an.setAttribute('type','translate');
-  an.setAttribute('from','0 0'); an.setAttribute('to','0 -26');
-  an.setAttribute('dur','1.05s'); an.setAttribute('fill','freeze');
+  an.setAttribute('from','0 0'); an.setAttribute('to','0 -34');
+  an.setAttribute('dur','1.7s'); an.setAttribute('fill','freeze');
   var ao=document.createElementNS(NS,'animate');
   ao.setAttribute('attributeName','opacity'); ao.setAttribute('values','1;1;0');
-  ao.setAttribute('keyTimes','0;0.55;1'); ao.setAttribute('dur','1.05s'); ao.setAttribute('fill','freeze');
+  ao.setAttribute('keyTimes','0;0.68;1'); ao.setAttribute('dur','1.7s'); ao.setAttribute('fill','freeze');
   tx.appendChild(an); tx.appendChild(ao); g.appendChild(tx); FX.appendChild(g);
-  setTimeout(function(){ if(g.parentNode) g.parentNode.removeChild(g); }, 1150);
+  setTimeout(function(){ if(g.parentNode) g.parentNode.removeChild(g); }, 1800);
 }
 function fxFromLog(){
   if(!S.log) return;
