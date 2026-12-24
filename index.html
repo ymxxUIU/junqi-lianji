@@ -34,7 +34,21 @@
   .dotc.off{background:#b0b0b0}
 
   main{display:flex;flex-direction:column;gap:10px}
-  .boardBox{width:min(94vw,470px);margin:0 auto}
+  .boardBox{width:min(94vw,470px);margin:0 auto;position:relative}
+  #fxLayer{position:absolute;inset:0;pointer-events:none;z-index:6}
+  .fxt2{position:absolute;transform:translate(-50%,-50%);font-weight:800;font-size:19px;line-height:1;
+    white-space:nowrap;letter-spacing:.5px;color:#c0392b;
+    text-shadow:0 0 3px #fffdf6,0 0 4px #fffdf6,2px 0 0 #fffdf6,-2px 0 0 #fffdf6,0 2px 0 #fffdf6,0 -2px 0 #fffdf6,2px 2px 0 #fffdf6,-2px -2px 0 #fffdf6,2px -2px 0 #fffdf6,-2px 2px 0 #fffdf6;
+    animation:fxrise 1.5s cubic-bezier(.22,.9,.3,1) forwards;will-change:transform,opacity}
+  @keyframes fxrise{
+    0%{opacity:0;transform:translate(-50%,-46%) scale(.82)}
+    12%{opacity:1;transform:translate(-50%,-62%) scale(1.08)}
+    26%{transform:translate(-50%,-68%) scale(1)}
+    30%{opacity:1;transform:translate(-50%,-70%) scale(1)}
+    70%{opacity:1;transform:translate(-50%,-96%) scale(1)}
+    100%{opacity:0;transform:translate(-50%,-124%) scale(1)}
+  }
+  .fxt2-eat{color:#c0392b}.fxt2-die{color:#6b6b6b}.fxt2-both{color:#e2631a}.fxt2-clear{color:#1565c0}.fxt2-flag{color:#b8860b}
   svg{width:100%;height:auto;display:block;touch-action:manipulation;user-select:none}
 
   .side{width:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
@@ -154,9 +168,7 @@
   .mk{stroke:none}
   .mk-eat{fill:#2e7d32}.mk-die{fill:#c62828}.mk-both{fill:#ef6c00}.mk-clear{fill:#1565c0}.mk-flag{fill:#b8860b}
   .mkt{fill:#fff;font-weight:700;text-anchor:middle;font-size:10.5px;font-family:inherit;pointer-events:none}
-  .fxt{font-weight:800;text-anchor:middle;font-size:20px;font-family:inherit;pointer-events:none;
-    paint-order:stroke;stroke:#fffdf6;stroke-width:3.6px;stroke-linejoin:round}
-  .fxt-eat{fill:#c0392b}.fxt-die{fill:#6b6b6b}.fxt-both{fill:#e2631a}.fxt-clear{fill:#1565c0}.fxt-flag{fill:#b8860b}
+  .fxt{display:none}
 
   @media(min-width:880px){
     main{flex-direction:row;align-items:flex-start;justify-content:center;gap:22px}
@@ -1300,34 +1312,29 @@ function buildHit(){
 function ensureLayers(){
   if(DYN) return;
   if(!STATIC) STATIC=buildStatic();
-  SVG.innerHTML=STATIC+'<g id="dyn"></g><g id="fx"></g><g id="hit">'+buildHit()+'</g>';
-  DYN=SVG.querySelector('#dyn'); HIT=SVG.querySelector('#hit'); FX=SVG.querySelector('#fx');
+  SVG.innerHTML=STATIC+'<g id="dyn"></g><g id="hit">'+buildHit()+'</g>';
+  DYN=SVG.querySelector('#dyn'); HIT=SVG.querySelector('#hit');
   DYNSTR=null; FXSEEN=0;
 }
 
-/* 吃子飘字：棋盘上飘出「吃 连长」这类提示，1 秒淡出 */
+/* 吃子飘字：跟象棋同一套——棋盘上飘出「吃 连长」，1.5 秒淡出 */
 var FXSEEN=0;
 function fxSpawn(i, txt, kind){
-  if(!FX || i==null || i<0) return;
-  var rc=RC(i), x=CX(rc[1]), y=CY(rc[0])-2;
-  var cjk=String(txt).replace(/ /g,'').length, sp=String(txt).length-cjk;
-  var half=(cjk*20+sp*7)/2+6;                       // 按字数估半宽，靠边时往里收，别被裁掉
-  x=Math.min(Math.max(x,half),346-half);
-  var NS='http://www.w3.org/2000/svg';
-  var g=document.createElementNS(NS,'g');
-  var tx=document.createElementNS(NS,'text');
-  tx.setAttribute('x',x); tx.setAttribute('y',y);
-  tx.setAttribute('class','fxt fxt-'+(kind||'eat'));
-  tx.textContent=txt;
-  var an=document.createElementNS(NS,'animateTransform');
-  an.setAttribute('attributeName','transform'); an.setAttribute('type','translate');
-  an.setAttribute('from','0 0'); an.setAttribute('to','0 -34');
-  an.setAttribute('dur','1.7s'); an.setAttribute('fill','freeze');
-  var ao=document.createElementNS(NS,'animate');
-  ao.setAttribute('attributeName','opacity'); ao.setAttribute('values','1;1;0');
-  ao.setAttribute('keyTimes','0;0.68;1'); ao.setAttribute('dur','1.7s'); ao.setAttribute('fill','freeze');
-  tx.appendChild(an); tx.appendChild(ao); g.appendChild(tx); FX.appendChild(g);
-  setTimeout(function(){ if(g.parentNode) g.parentNode.removeChild(g); }, 1800);
+  var host=document.querySelector('.boardBox');
+  if(!host || !SVG || i==null || i<0) return;
+  var layer=document.getElementById('fxLayer');
+  if(!layer){ layer=document.createElement('div'); layer.id='fxLayer'; host.appendChild(layer); }
+  var rc=RC(i), x=CX(rc[1]), y=CY(rc[0]);
+  var hb=host.getBoundingClientRect(), sb=SVG.getBoundingClientRect();
+  if(!hb.width || !sb.width) return;
+  var px=(sb.left-hb.left)+x*(sb.width/346);
+  var py=(sb.top-hb.top)+(y-4)*(sb.height/568);
+  var d=document.createElement('div');
+  d.className='fxt2 fxt2-'+(kind||'eat');
+  d.textContent=txt;
+  d.style.left=px+'px'; d.style.top=py+'px';
+  layer.appendChild(d);
+  setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); }, 1600);
 }
 function fxFromLog(){
   if(!S.log) return;
