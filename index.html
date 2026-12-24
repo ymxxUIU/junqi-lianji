@@ -1223,6 +1223,7 @@ function resolveAsked(ok){
 }
 
 function onNetMsg(o){
+  if(o && o.t==='rtc'){ if(window.VC) VC.onMsg(o); return; }   // 语音信令
   S.net.lastOpp=Date.now();
   var wasOff=!S.net.oppOnline;
   if(o.t!=='hb'){ S.net.oppOnline=true; }
@@ -1422,6 +1423,7 @@ function createRoom(){
   newGame();
   addLog({k:'wait'});
   render();
+  if(window.VC) VC.setRoom(code, true, function(o){ NET.send(o); });
   NET.open(roomTopic(code), function(){
     S.net.up=true; renderNet();
   });
@@ -1441,12 +1443,14 @@ function joinRoom(){
   S.turnSeat=0; S.noProgress=0; S.flips=0; S.log=[{k:'joinWait'}]; S.sel=-1;
   S.dice={h:0,g:0,done:false,w:-1};
   render(); renderNet();
+  if(window.VC) VC.setRoom(code, false, function(o){ NET.send(o); });
   NET.open(roomTopic(code), function(){
     S.net.up=true; NET.send({t:'hello', nm:S.net.myName}); renderNet();
   });
 }
 
 function leaveRoom(silent){
+  if(window.VC) VC.leave();
   if(S.net.inRoom && NET.up) NET.send({t:'bye'});
   NET.close();
   hideAsk();
@@ -2975,6 +2979,7 @@ function createRoom(){
   leaveRoom(true);
   NQ.role='host'; NQ.code=newCode(); NQ.inRoom=true; NQ.ready=false;
   NQ.oppUid=''; NQ.oppOnline=false; NQ.oppName=''; NQ.seq=0; NQ.lastGuestAct=0;
+  if(window.VC) VC.setRoom(NQ.code, true, function(o){ MQB.send(o); });
   MQB.open(qTopic(NQ.code));
   renderNet();
 }
@@ -2984,10 +2989,12 @@ function joinRoom(code){
   leaveRoom(true);
   NQ.role='guest'; NQ.code=code; NQ.inRoom=true; NQ.ready=false;
   NQ.oppUid=''; NQ.oppOnline=false; NQ.oppName=''; NQ.inSeq=0; NQ.actSeq=0;
+  if(window.VC) VC.setRoom(code, false, function(o){ MQB.send(o); });
   MQB.open(qTopic(code));
   renderNet();
 }
 function leaveRoom(silent){
+  if(window.VC) VC.leave();
   if(NQ.inRoom && !silent) MQB.send({t:'bye'});
   if(NQ.helloIv){ clearInterval(NQ.helloIv); NQ.helloIv=null; }
   hideAskNet();
@@ -3004,6 +3011,7 @@ function leaveRoom(silent){
 
 /* ---------- 收消息 ---------- */
 function onNetMsg(o){
+  if(o && o.t==='rtc'){ if(window.VC) VC.onMsg(o); return; }   // 语音信令
   NQ.lastOpp=Date.now();
   if(o.t!=='hb') NQ.oppOnline=true;
 
@@ -3471,5 +3479,267 @@ else boot();
 </script>
 
 
+<script>
+/* ================= 对局语音（WebRTC 直连，信令走当前房间的 MQTT 主题） =================
+   用法（游戏侧）：
+     VC.setRoom(code, isHost, sendFn)   进房时调用，sendFn(对象) 往房间主题发消息
+     VC.leave()                          离房时调用（会通知对方挂断）
+     VC.onMsg(o)                         收到 o.t==='rtc' 的消息时转发进来
+   消息格式：{t:'rtc', k:'ready'|'offer'|'answer'|'ice'|'mic'|'hang', ...}
+*/
+(function(){
+  if(window.VC) return;
+
+  var BAR_ID='vcBar';
+  var pc=null, local=null, audioEl=null;
+  var room='', isHost=false, sender=null;
+  var micOn=false, muted=false, spkOn=true, peerMuted=false;
+  var guestReady=false, pendingOffer='', pendCand=[], tipT=null;
+
+  /* ---------- 界面 ---------- */
+  function injectCss(){
+    if(document.getElementById('vcCss')) return;
+    var st=document.createElement('style'); st.id='vcCss';
+    st.textContent=
+      '#vcBar{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9990;display:none;align-items:center;gap:8px;font-family:inherit;}'+
+      '#vcBar.on{display:flex;}'+
+      '#vcBar button{appearance:none;-webkit-appearance:none;border:none;border-radius:999px;padding:10px 14px;font-size:15px;line-height:1;color:#fff;background:#2b3a55;box-shadow:0 4px 14px rgba(0,0,0,.28);cursor:pointer;font-family:inherit;font-weight:600;white-space:nowrap;}'+
+      '#vcBar button.mic-on{background:#2e9e5b;}'+
+      '#vcBar button.off{background:#4a4f58;opacity:.85;}'+
+      '#vcBar .vcSt{font-size:12px;color:#eef3fb;background:rgba(20,26,36,.72);padding:6px 10px;border-radius:999px;white-space:nowrap;}'+
+      '#vcBar .vcSt:empty{display:none;}'+
+      '#vcTip{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);max-width:86vw;z-index:9992;background:rgba(20,26,36,.9);color:#fff;font-size:14px;line-height:1.45;padding:9px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;}'+
+      '#vcTip.on{opacity:1;}';
+    document.head.appendChild(st);
+  }
+  function ensureBar(){
+    injectCss();
+    if(document.getElementById(BAR_ID)) return;
+    var d=document.createElement('div'); d.id=BAR_ID;
+    d.innerHTML='<span class="vcSt" id="vcSt"></span><button type="button" id="vcMic">🎤 开麦</button><button type="button" id="vcSpk">🔊 喇叭开</button>';
+    document.body.appendChild(d);
+    document.getElementById('vcMic').addEventListener('click', onMicClick);
+    document.getElementById('vcSpk').addEventListener('click', onSpkClick);
+  }
+  function tip(msg){
+    injectCss();
+    var el=document.getElementById('vcTip');
+    if(!el){ el=document.createElement('div'); el.id='vcTip'; document.body.appendChild(el); }
+    el.textContent=msg; el.className='on';
+    clearTimeout(tipT); tipT=setTimeout(function(){ el.className=''; }, 2800);
+  }
+  function connText(){
+    if(pc){
+      var cs=pc.connectionState||pc.iceConnectionState||'';
+      if(cs==='connected'||cs==='completed') return peerMuted ? '语音中 · 对方已静音' : '语音中';
+      if(cs==='failed') return '语音连不上，试试两边都连 WiFi';
+      if(cs==='disconnected') return '语音断开了';
+      return '连接中…';
+    }
+    if(micOn) return isHost ? (guestReady ? '正在接通…' : '等对方也点🎤') : '等对方也点🎤';
+    if(pendingOffer) return '对方开麦了，点🎤接听';
+    if(isHost && guestReady) return '对方想开麦';
+    return '';
+  }
+  function render(){
+    ensureBar();
+    var bar=document.getElementById(BAR_ID);
+    bar.className = room ? 'on' : '';
+    var mb=document.getElementById('vcMic'), sb=document.getElementById('vcSpk'), st=document.getElementById('vcSt');
+    if(micOn){ mb.textContent = muted ? '🔇 已静音' : '🎤 关麦'; mb.className = muted ? 'off' : 'mic-on'; }
+    else { mb.textContent='🎤 开麦'; mb.className=''; }
+    sb.textContent = spkOn ? '🔊 喇叭开' : '🔈 喇叭关'; sb.className = spkOn ? '' : 'off';
+    if(st) st.textContent = room ? connText() : '';
+  }
+
+  /* ---------- WebRTC ---------- */
+  function iceCfg(){
+    var list=['stun:stun.qq.com:3478','stun:stun.aliyun.com:3478','stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478','stun:stun.relay.metered.ca:80'];
+    var arr=[];
+    for(var i=0;i<list.length;i++) arr.push({urls:list[i]});
+    return {iceServers:arr};
+  }
+  function rtcSend(o){ o.t='rtc'; if(sender){ try{ sender(o); }catch(e){} } }
+  function ensureAudio(){
+    if(audioEl) return;
+    audioEl=new Audio(); audioEl.autoplay=true;
+    audioEl.setAttribute('playsinline','');
+    audioEl.style.display='none';
+    document.body.appendChild(audioEl);
+  }
+  function closePC(){
+    if(pc){
+      try{ pc.onicecandidate=null; pc.ontrack=null; pc.onconnectionstatechange=null; pc.close(); }catch(e){}
+      pc=null;
+    }
+    pendCand=[];
+  }
+  function newPC(){
+    var p=new RTCPeerConnection(iceCfg());
+    p.onicecandidate=function(ev){
+      if(!ev.candidate) return;
+      var c=ev.candidate.toJSON ? ev.candidate.toJSON() : {candidate:ev.candidate.candidate, sdpMid:ev.candidate.sdpMid, sdpMLineIndex:ev.candidate.sdpMLineIndex};
+      rtcSend({k:'ice', c:c});
+    };
+    p.ontrack=function(ev){
+      ensureAudio();
+      try{
+        audioEl.srcObject=(ev.streams && ev.streams[0]) ? ev.streams[0] : new MediaStream([ev.track]);
+      }catch(e){}
+      audioEl.muted=!spkOn;
+      var pr=audioEl.play();
+      if(pr && pr.catch) pr.catch(function(){ tip('点一下 🔊 喇叭 打开声音'); });
+    };
+    p.onconnectionstatechange=function(){
+      if(pc!==p) return;
+      var cs=p.connectionState||p.iceConnectionState;
+      if(cs==='failed') tip('语音没连上，换个网络再试试');
+      render();
+    };
+    return p;
+  }
+  function flushCand(){
+    while(pendCand.length){
+      var c=pendCand.shift();
+      if(!pc) break;
+      try{ var r=pc.addIceCandidate(c); if(r && r.catch) r.catch(function(){}); }catch(e){}
+    }
+  }
+  function addCand(c){
+    if(!pc || !pc.remoteDescription || !pc.remoteDescription.type){ pendCand.push(c); return; }
+    try{ var r=pc.addIceCandidate(c); if(r && r.catch) r.catch(function(){}); }catch(e){}
+  }
+  function hostOffer(){
+    if(!room || !local || !isHost) return;
+    closePC();
+    pc=newPC();
+    local.getTracks().forEach(function(t){ pc.addTrack(t, local); });
+    pc.createOffer().then(function(off){ return pc.setLocalDescription(off); }).then(function(){
+      rtcSend({k:'offer', sdp:pc.localDescription.sdp});
+      render();
+    }).catch(function(){ tip('语音协商失败'); });
+  }
+  function guestAnswer(sdp){
+    if(!room || !local || isHost) return;
+    closePC();
+    pc=newPC();
+    local.getTracks().forEach(function(t){ pc.addTrack(t, local); });
+    pc.setRemoteDescription({type:'offer', sdp:sdp}).then(function(){
+      return pc.createAnswer();
+    }).then(function(ans){
+      return pc.setLocalDescription(ans);
+    }).then(function(){
+      rtcSend({k:'answer', sdp:pc.localDescription.sdp});
+      flushCand();
+      render();
+    }).catch(function(){ tip('语音协商失败'); });
+  }
+  function hostAnswer(sdp){
+    if(!pc) return;
+    pc.setRemoteDescription({type:'answer', sdp:sdp}).then(function(){ flushCand(); render(); }).catch(function(){});
+  }
+
+  /* ---------- 开麦 / 静音 / 挂断 ---------- */
+  function micErrText(err){
+    var n=err && err.name || '';
+    if(n==='NotAllowedError' || n==='SecurityError' || n==='PermissionDeniedError') return '麦克风权限被拒了：在浏览器地址栏旁的设置里允许麦克风，再点一次';
+    if(n==='NotFoundError' || n==='DevicesNotFoundError') return '没找到麦克风';
+    if(n==='NotReadableError') return '麦克风被别的软件占用了';
+    return '麦克风打不开' + (n ? '（'+n+'）' : '');
+  }
+  function startMic(){
+    if(!room) return;
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection){
+      tip('这个浏览器不支持语音，换手机自带浏览器打开试试'); return;
+    }
+    if(!window.isSecureContext){ tip('语音要用 https 链接才能开（线上地址就行）'); return; }
+    tip('正在打开麦克风…');
+    navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}, video:false}).then(function(st){
+      if(!room){ st.getTracks().forEach(function(t){ try{t.stop()}catch(e){} }); return; }
+      if(local){ local.getTracks().forEach(function(t){ try{t.stop()}catch(e){} }); }
+      local=st; micOn=true; muted=false;
+      local.getAudioTracks().forEach(function(t){ t.enabled=true; });
+      if(isHost){
+        if(guestReady) hostOffer();
+      } else {
+        if(pendingOffer){ var s=pendingOffer; pendingOffer=''; guestAnswer(s); }
+        else rtcSend({k:'ready'});
+      }
+      render();
+    }).catch(function(err){
+      tip(micErrText(err)); render();
+    });
+  }
+  function stopLocal(sendHang){
+    if(sendHang) rtcSend({k:'hang'});
+    closePC();
+    if(local){ local.getTracks().forEach(function(t){ try{t.stop()}catch(e){} }); local=null; }
+    if(audioEl){ try{ audioEl.srcObject=null; }catch(e){} }
+    if(isHost) guestReady=false; else pendingOffer='';
+    micOn=false; muted=false; peerMuted=false;
+    render();
+  }
+  function onMicClick(){
+    if(!room) return;
+    if(!micOn){ startMic(); return; }
+    muted=!muted;
+    if(local) local.getAudioTracks().forEach(function(t){ t.enabled=!muted; });
+    rtcSend({k:'mic', on:!muted});
+    render();
+  }
+  function onSpkClick(){
+    spkOn=!spkOn;
+    if(audioEl) audioEl.muted=!spkOn;
+    render();
+  }
+
+  /* ---------- 收信令 ---------- */
+  function onMsg(o){
+    if(!o || o.t!=='rtc' || !room) return;
+    var k=o.k;
+    if(k==='ready'){
+      guestReady=true;
+      if(isHost && local && !pc) hostOffer();
+      render();
+    } else if(k==='offer'){
+      if(isHost || !o.sdp) return;
+      if(local) guestAnswer(o.sdp);
+      else { pendingOffer=o.sdp; render(); }
+    } else if(k==='answer'){
+      if(isHost && o.sdp) hostAnswer(o.sdp);
+    } else if(k==='ice'){
+      if(o.c) addCand(o.c);
+    } else if(k==='mic'){
+      peerMuted=!o.on;
+      render();
+    } else if(k==='hang'){
+      var had=micOn||!!pc;
+      stopLocal(false);
+      if(had) tip('对方结束了语音');
+    }
+  }
+
+  function setRoom(code, host, sendFn){
+    stopLocal(true);
+    room=code||''; isHost=!!host; sender=sendFn||null;
+    guestReady=false; pendingOffer=''; peerMuted=false;
+    render();
+  }
+  function leave(){
+    if(room) stopLocal(true);
+    room=''; sender=null; isHost=false; guestReady=false; pendingOffer=''; peerMuted=false;
+    render();
+  }
+
+  /* 信令丢了就重发一次（MQTT QoS0 偶尔会掉） */
+  setInterval(function(){
+    if(!room || !micOn) return;
+    if(isHost){ if(!pc && guestReady) hostOffer(); }
+    else { if(!pc && !pendingOffer) rtcSend({k:'ready'}); }
+  }, 2800);
+
+  window.VC={setRoom:setRoom, leave:leave, onMsg:onMsg, _debug:function(){ return {room:room, micOn:micOn, muted:muted, spkOn:spkOn, pc:!!pc, host:isHost, st:pc?(pc.connectionState||pc.iceConnectionState):''}; }};
+})();
+</script>
 </body>
 </html>
