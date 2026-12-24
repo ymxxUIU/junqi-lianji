@@ -311,7 +311,7 @@
     <button class="pick" id="pickChess">
       <span class="ic">🀄</span>
       <span class="nm">中国象棋</span>
-      <span class="ds">标准 9×10 棋盘，车马炮兵卒全套规则：马蹩腿、象塞眼、炮翻山、兵过河、将帅照面。支持人机对弈与双人同屏。</span>
+      <span class="ds">标准 9×10 棋盘，车马炮兵卒全套规则：马蹩腿、象塞眼、炮翻山、兵过河、将帅照面。支持人机、双人同屏，以及联机对战。</span>
       <span class="go">进入 →</span>
     </button>
   </div>
@@ -320,21 +320,60 @@
 
 <div class="app" id="appChess">
   <header>
-    <div class="ttl">中国象棋 <i>·</i> 单机 / 双人</div>
+    <div class="ttl" id="qTtl">中国象棋 <i>·</i> 人机</div>
     <div class="pill"><span class="dotc" id="qDot"></span><b id="qTurnTxt">红方走棋</b></div>
   </header>
   <main>
     <div class="qbox"><canvas id="qcv"></canvas></div>
     <section class="qside">
+      <div class="askbar hide" id="qAskBar">
+        <span id="qAskTxt"></span>
+        <button class="mini" id="qAskYes">同意</button>
+        <button class="mini" id="qAskNo">拒绝</button>
+      </div>
+
       <div class="netcard">
         <div class="seg">
           <button id="qModeAi" class="on">人机</button>
-          <button id="qModePvp">双人同屏</button>
+          <button id="qModePvp">双人</button>
+          <button id="qModeNet">联机</button>
+        </div>
+        <div class="nrow" id="qNameRow" style="display:none">
+          <input id="qInpName" maxlength="10" inputmode="text" autocomplete="off" spellcheck="false" placeholder="你的昵称" style="letter-spacing:0;text-transform:none;font-size:14px;text-align:left">
+          <button id="qBtnName">确定</button>
+        </div>
+        <div id="qNetIdle" class="hide" style="display:flex;flex-direction:column;gap:8px">
+          <button class="nbtn" id="qBtnCreate">创建房间</button>
+          <div class="nrow">
+            <input id="qInpCode" maxlength="6" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="输入房间码">
+            <button id="qBtnJoin">加入</button>
+          </div>
+        </div>
+        <div id="qNetLive" class="hide" style="display:flex;flex-direction:column;gap:8px">
+          <div class="codebox">
+            <span>房间码</span>
+            <b class="code" id="qCode">------</b>
+            <button class="mini" id="qBtnCopy">复制</button>
+          </div>
+          <div class="nstat" style="justify-content:center">
+            <b id="qNmMine">—</b><span class="dvs">VS</span><b id="qNmOpp">—</b>
+          </div>
+          <div class="nstat"><span class="dotc wait" id="qNetDot"></span><span id="qNetStat">连接中…</span></div>
+          <div class="dicebox">
+            <div class="dicerow">
+              <div class="dside"><span class="who" id="qDiceMyLbl">我</span><div class="dface empty" id="qDiceMine">?</div></div>
+              <span class="dvs">VS</span>
+              <div class="dside"><div class="dface empty" id="qDiceOpp">?</div><span class="who" id="qDiceOppLbl">对方</span></div>
+            </div>
+            <div class="dres" id="qDiceRes"></div>
+            <button class="mini" id="qBtnDice" style="width:100%">掷骰子</button>
+          </div>
+          <button class="mini" id="qBtnLeave" style="width:100%">离开房间</button>
         </div>
         <div class="nstat"><span class="dotc" id="qState"></span><span id="qInfo">你执红先行</span></div>
       </div>
       <div class="folds">
-        <details class="fold">
+        <details class="fold" id="qFoldLv">
           <summary><span>难度</span><span class="rt"><b id="qLvTxt">普通</b><i class="arw"></i></span></summary>
           <div class="opts" id="qOptLv"></div>
         </details>
@@ -350,7 +389,8 @@
         <div class="rulz">
           <b>走子</b>：帅/将走宫格一步；仕/士斜走一步不出宫；相/象走田字不过河、塞象眼不能走；马走日、蹩马腿不能走；车直行任意格；炮走子同车、吃子必须隔一子；兵/卒过河前只进不退，过河后可横走。<br>
           <b>胜负</b>：将死或困毙（无子可动）即负；将帅不能在同一直线照面。<br>
-          <b>操作</b>：点自己的子选中，再点目标格落子。绿点为可走，红圈为可吃。
+          <b>操作</b>：点自己的子选中，再点目标格落子。绿点为可走，红圈为可吃。<br>
+          <b>联机</b>：创建房间后把 6 位房间码发给朋友，他输入即可进来；双方各掷一次骰子，点数大的执红先行；悔棋和新局都要对方点「同意」。
         </div>
       </details>
     </section>
@@ -2335,6 +2375,8 @@ function beep(freq,dur,vol,type){
 /* ---------- 日志与状态 ---------- */
 var logEl, infoEl, turnEl, dotEl, lvTxtEl;
 function logLine(html){
+  LOGQ.push(html);
+  if(LOGQ.length>120) LOGQ.splice(0, LOGQ.length-120);
   if(!logEl) return;
   var d=document.createElement('div');
   d.innerHTML=html;
@@ -2358,18 +2400,30 @@ function setInfo(txt,cls){
 
 /* ---------- 对局流程 ---------- */
 function newGame(){
-  B=INIT.slice(); TURN='r'; SEL=-1; LEGAL=[]; HIST=[]; LAST=null; OVER=false; THINKING=false;
+  if(MODE==='net' && NQ.inRoom && NQ.ready){
+    askNet('restart');
+    return;
+  }
+  B=INIT.slice(); TURN='r'; SEL=-1; LEGAL=[]; HIST=[]; LAST=null; OVER=false; THINKING=false; WINNER=null;
+  LOGQ=[];
   if(logEl) logEl.innerHTML='';
-  setInfo(MODE==='ai' ? '你执红先行' : '红方先行', '');
+  if(MODE==='net'){ setInfo('掷骰子定先手','wait'); logLine('<span class="hl">联机对战</span> · 创建或加入房间后掷骰子定先手'); }
+  else { setInfo(MODE==='ai' ? '你执红先行' : '红方先行', ''); logLine('<span class="hl">新局开始</span> · '+(MODE==='ai'?'人机对战':'双人同屏')); }
   updateTurnUI();
-  logLine('<span class="hl">新局开始</span> · '+(MODE==='ai'?'人机对战':'双人同屏'));
   draw();
 }
 function updateTurnUI(){
   if(turnEl){
     var who = TURN==='r' ? '红方' : '黑方';
-    var extra = (MODE==='ai') ? (TURN===HUMAN ? '（你）' : '（电脑）') : '';
-    turnEl.textContent = OVER ? '对局结束' : who+extra+'走棋';
+    var extra='', txt='';
+    if(MODE==='ai'){ extra=(TURN===HUMAN?'（你）':'（电脑）'); txt=who+extra+'走棋'; }
+    else if(MODE==='net'){
+      if(!NQ.inRoom) txt='未进房间';
+      else if(!NQ.ready) txt='等待对手';
+      else if(!DQ.done) txt='掷骰子定先手';
+      else { extra=(TURN===mySide()?'（你）':'（对方）'); txt=who+extra+'走棋'; }
+    } else { txt=who+'走棋'; }
+    turnEl.textContent = OVER ? '对局结束' : txt;
   }
   if(dotEl) dotEl.className = 'dotc ' + (TURN==='r'?'red':'blk');
 }
@@ -2389,11 +2443,13 @@ function doMove(mv){
   var checked=inCheck(B,TURN);
   if(!oppMoves.length){
     OVER=true;
+    WINNER = mover==='r'?'红':'黑';
     var winner = mover==='r'?'红方':'黑方';
     logLine('<span class="win">'+(checked?'将死':'困毙')+' · '+winner+'胜</span>');
     setInfo(winner+'胜', '');
     updateTurnUI(); draw();
     beep(760,0.2,0.06,'sine');
+    netAfterMove();
     return;
   }
   if(checked){
@@ -2401,10 +2457,22 @@ function doMove(mv){
     beep(880,0.12,0.05,'sine');
     setInfo((TURN==='r'?'红方':'黑方')+'被将军', 'wait');
   } else {
-    setInfo(MODE==='ai' ? (TURN===HUMAN?'轮到你走':'电脑思考中…') : (TURN==='r'?'红方走棋':'黑方走棋'), '');
+    if(MODE==='ai') setInfo(TURN===HUMAN?'轮到你走':'电脑思考中…', '');
+    else if(MODE==='net') setInfo(TURN===mySide()?'轮到你走':'等对方走棋', TURN===mySide()?'':'wait');
+    else setInfo(TURN==='r'?'红方走棋':'黑方走棋', '');
   }
   updateTurnUI(); draw();
+  netAfterMove();
   if(MODE==='ai' && TURN!==HUMAN && !OVER) scheduleAi();
+}
+function netAfterMove(){
+  if(MODE!=='net' || NQ.recv) return;
+  if(!NQ.inRoom || !NQ.ready) return;
+  if(NQ.role==='host'){ broadcast(); }
+  else {
+    NQ.actSeq++;
+    MQB.send({t:'act', id:NQ.actSeq, a:'move', f:LAST.f, to:LAST.t});
+  }
 }
 function scheduleAi(){
   if(THINKING) return;
@@ -2423,9 +2491,18 @@ function scheduleAi(){
   }, 180);
 }
 
+function canPlayTurn(){
+  if(OVER||THINKING) return false;
+  if(MODE==='ai') return TURN===HUMAN;
+  if(MODE==='net'){
+    if(!NQ.inRoom || !NQ.ready || !MQB.up) return false;
+    if(!DQ.done) return false;
+    return TURN===mySide();
+  }
+  return true;
+}
 function onTap(x,y){
-  if(OVER||THINKING||!B) return;
-  if(MODE==='ai' && TURN!==HUMAN) return;
+  if(!canPlayTurn()) return;
   var c=Math.round((x-MG)/CELL), r=Math.round((y-MG)/CELL);
   if(!inside(r,c)) return;
   if(Math.abs(x-px(c))>CELL*0.55 || Math.abs(y-py(r))>CELL*0.55) return;
@@ -2447,6 +2524,7 @@ function onTap(x,y){
 }
 
 function undo(){
+  if(MODE==='net'){ askNet('undo'); return; }
   if(THINKING) return;
   if(!HIST.length) return;
   var steps = (MODE==='ai' && TURN===HUMAN && HIST.length>=2) ? 2 : 1;
@@ -2455,7 +2533,7 @@ function undo(){
     if(!h) break;
     B=h.b; TURN=h.turn; LAST=h.last;
   }
-  OVER=false; SEL=-1; LEGAL=[];
+  OVER=false; WINNER=null; SEL=-1; LEGAL=[];
   setInfo('已悔棋','');
   updateTurnUI(); draw();
   logLine('<span class="hl">悔棋</span>');
@@ -2482,6 +2560,659 @@ function buildLv(){
   });
 }
 
+/* ===================== 昵称与屏蔽词（与军棋同一套规则） ===================== */
+/* ================= 昵称与屏蔽词 ================= */
+var NAME_MAX=10;
+/* 家族称谓 + 辱骂词根 + 拆字写法（女马/尸米…），比对前先去掉空格标点，防“妈 妈”“女 马” */
+var BAD_CJK=[
+  /* 家族称谓，单字即拦 */
+  '妈','爸','爷','奶','爹','娘','姥','母','父','祖宗','全家','崽子','孙子',
+  /* 拆字写法（这些部件本身都是常用字，光靠字符白名单拦不住） */
+  '女马','女乃','女干','父巴','父卩','父节','尸米','尸水','尸吊','辶畐','亻尔','口马','犭者','扌喿','弓虽','日比','月豕','入肉','亡月','土也','女夭',
+  /* 辱骂词根 */
+  '傻','蠢','畜','屎','尿','屁','操','肏','草泥','尼玛','你妈','他妈','婊','妓','贱','逼','屌','屄','垃圾','弱智','智障','脑残','狗屎','去死','王八','混蛋','畜生','下贱','贱人','蠢货','废物','杂种','野种','混账',
+  /* 单字放宽后改用组合兜：死/杀/滚/废/猪/狗/呆/笨 不再单字拦，改拦这些固定辱骂组合 */
+  '找死','该死','死吧','快死','弄死','打死','杀死','死开','死远','死全家','送死','死女人','女人死','死男人','男人死','死人妖','杀你','杀光','杀人','杀全家','滚蛋','滚开','滚你','给我滚','滚出去','猪头','猪脑','死猪','笨猪','狗东西','狗腿','死狗','狗杂','呆逼','废柴','废人',
+  /* 谐音/组合辱骂 */
+  '沙比','煞笔','傻逼','妈卖批','草泥马','你奶奶','你爷爷','你爸爸','你妈妈','死全家'
+];
+/* 政治敏感：国家/地区名、政治职务、政党与政治话题词。命中单独提示，与辱骂区分开 */
+var BAD_POL=[
+  /* 国家 / 地区名 */
+  '中国','中华','美国','日本','韩国','朝鲜','俄罗斯','苏联','印度','越南','菲律宾','泰国','缅甸','乌克兰','以色列','伊朗','伊拉克','叙利亚','英国','法国','德国','意大利','加拿大','澳大利亚','巴西','西班牙','葡萄牙','希腊','埃及','土耳其','蒙古','新加坡','马来西亚','印度尼西亚','阿根廷','墨西哥','南非',
+  /* 政治职务 / 机构 */
+  '主席','总书记','总统','总理','首相','天皇','国王','皇帝','女王','领袖','元首','书记','政委','政治局','国务院','人大','政协','政府','内阁','议会','外交部','国防部','政权','执政',
+  /* 政党 */
+  '共产党','国民党','共和党','民主党','工党','保守党','执政党','在野党',
+  /* 政治话题 */
+  '万岁','独裁','专制','政变','游行','示威','罢免','革命','口号','主义','爱国','卖国','间谍','政治','选票','投票','外交','领土','主权','国旗','国歌','阅兵','纪念碑'
+];
+/* 想再收紧就往这里加词，照格式写，命中同样按「政治敏感」提示 */
+var BAD_EXTRA=[];
+/* 挑动性别对立 / 极端男女权类，命中单独提示 */
+var BAD_HATE=[
+  '女权','女拳','女拳师','拳师','打拳','出拳','打女拳','反女权','田园女权','极端女权','伪女权',
+  '男拳','男权','男拳师','极端男权','大男子','国男','国女','媚男','慕男','媚女','男凝','女凝','男性凝视',
+  '厌女','厌男','仇女','仇男','性别对立','男女对立','挑动性别','女尊','男尊','女尊男卑','男尊女卑',
+  '龟男','舔狗','婚驴','剩女','剩男','娘炮','太监','阉人','妈宝','扶弟魔','荡妇','破鞋','生育机器','女德','绿茶婊','圣母婊'
+];
+/* GB2312 常用汉字（6763 字，cp20936 生成）；不在此集合内的字符一律拒绝 —— 生僻字、异体、注音、emoji、扩展区都进不来 */
+var GB='一丁七万丈三上下丌不与丐丑专且丕世丘丙业丛东丝丞丢两严丧丨个丫丬中丰串临丶丸丹为主丽举丿乃久乇么义之乌乍乎乏乐乒乓乔乖乘乙乜九乞也习乡书乩买乱乳乾了予争事二亍于亏云互亓五井亘亚些亟亠亡亢交亥亦产亨亩享京亭亮亲亳亵人亻亿什仁仂仃仄仅仆仇仉今介仍从仑仓仔仕他仗付仙仝仞仟仡代令以仨仪仫们仰仲仳仵件价任份仿企伉伊伍伎伏伐休众优伙会伛伞伟传伢伤伥伦伧伪伫伯估伲伴伶伸伺似伽佃但位低住佐佑体何佗佘余佚佛作佝佞佟你佣佤佥佧佩佬佯佰佳佴佶佻佼佾使侃侄侈侉例侍侏侑侔侗供依侠侣侥侦侧侨侩侪侬侮侯侵便促俄俅俊俎俏俐俑俗俘俚俜保俞俟信俣俦俨俩俪俭修俯俱俳俸俺俾倌倍倏倒倔倘候倚倜借倡倥倦倨倩倪倬倭倮债值倾偃假偈偌偎偏偕做停健偬偶偷偻偾偿傀傅傈傍傣傥傧储傩催傲傺傻像僖僚僦僧僬僭僮僳僵僻儆儇儋儒儡儿兀允元兄充兆先光克免兑兔兕兖党兜兢入全八公六兮兰共关兴兵其具典兹养兼兽冀冁冂内冈冉册再冒冕冖冗写军农冠冢冤冥冫冬冯冰冱冲决况冶冷冻冼冽净凄准凇凉凋凌减凑凛凝几凡凤凫凭凯凰凳凵凶凸凹出击凼函凿刀刁刂刃分切刈刊刍刎刑划刖列刘则刚创初删判刨利别刭刮到刳制刷券刹刺刻刽刿剀剁剂剃削剌前剐剑剔剖剜剞剡剥剧剩剪副割剽剿劁劂劈劐劓力劝办功加务劢劣动助努劫劬劭励劲劳劾势勃勇勉勋勐勒勖勘募勤勰勹勺勾勿匀包匆匈匍匏匐匕化北匙匚匝匠匡匣匦匪匮匹区医匾匿十千卅升午卉半华协卑卒卓单卖南博卜卞卟占卡卢卣卤卦卧卩卫卮卯印危即却卵卷卸卺卿厂厄厅历厉压厌厍厕厘厚厝原厢厣厥厦厨厩厮厶去县叁参又叉及友双反发叔取受变叙叛叟叠口古句另叨叩只叫召叭叮可台叱史右叵叶号司叹叻叼叽吁吃各吆合吉吊同名后吏吐向吒吓吕吖吗君吝吞吟吠吡吣否吧吨吩含听吭吮启吱吲吴吵吸吹吻吼吾呀呃呆呈告呋呐呒呓呔呕呖呗员呙呛呜呢呤呦周呱呲味呵呶呷呸呻呼命咀咂咄咆咋和咎咏咐咒咔咕咖咙咚咛咝咣咤咦咧咨咩咪咫咬咭咯咱咳咴咸咻咽咿哀品哂哄哆哇哈哉哌响哎哏哐哑哒哓哔哕哗哙哚哜哝哞哟哥哦哧哨哩哪哭哮哲哳哺哼哽哿唁唆唇唉唏唐唑唔唛唠唢唣唤唧唪唬售唯唰唱唳唷唼唾唿啁啃啄商啉啊啐啕啖啜啡啤啥啦啧啪啬啭啮啵啶啷啸啻啼啾喀喁喂喃善喇喈喉喊喋喏喑喔喘喙喜喝喟喧喱喳喵喷喹喻喽喾嗄嗅嗉嗌嗍嗑嗒嗓嗔嗖嗜嗝嗟嗡嗣嗤嗥嗦嗨嗪嗫嗬嗯嗲嗳嗵嗷嗽嗾嘀嘁嘈嘉嘌嘎嘏嘘嘛嘞嘟嘣嘤嘧嘬嘭嘱嘲嘴嘶嘹嘻嘿噌噍噎噔噗噘噙噜噢噤器噩噪噫噬噱噶噻噼嚅嚆嚎嚏嚓嚣嚯嚷嚼囊囔囗囚四囝回囟因囡团囤囫园困囱围囵囹固国图囿圃圄圆圈圉圊圜土圣在圩圪圬圭圮圯地圳圹场圻圾址坂均坊坌坍坎坏坐坑块坚坛坜坝坞坟坠坡坤坦坨坩坪坫坭坯坳坶坷坻坼垂垃垄垅垆型垌垒垓垛垠垡垢垣垤垦垧垩垫垭垮垲垴垸埂埃埋城埏埒埔埕埘埙埚埝域埠埤埭埯埴埸培基埽堀堂堆堇堋堍堑堕堙堞堠堡堤堪堰堵塄塌塍塑塔塘塞塥填塬塾墀墁境墅墉墒墓墙墚增墟墨墩墼壁壅壑壕壤士壬壮声壳壶壹夂处备复夏夔夕外夙多夜够夤夥大天太夫夭央夯失头夷夸夹夺夼奁奂奄奇奈奉奋奎奏契奔奕奖套奘奚奠奢奥女奴奶奸她好妁如妃妄妆妇妈妊妍妒妓妖妗妙妞妣妤妥妨妩妪妫妮妯妲妹妻妾姆姊始姐姑姒姓委姗姘姚姜姝姣姥姨姬姹姻姿威娃娄娅娆娇娈娉娌娑娓娘娜娟娠娣娥娩娱娲娴娶娼婀婆婉婊婕婚婢婧婪婴婵婶婷婺婿媒媚媛媪媲媳媵媸媾嫁嫂嫉嫌嫒嫔嫖嫘嫜嫠嫡嫣嫦嫩嫫嫱嬉嬖嬗嬲嬴嬷孀子孑孓孔孕字存孙孚孛孜孝孟孢季孤孥学孩孪孬孰孱孳孵孺孽宀宁它宄宅宇守安宋完宏宓宕宗官宙定宛宜宝实宠审客宣室宥宦宪宫宰害宴宵家宸容宽宾宿寂寄寅密寇富寐寒寓寝寞察寡寤寥寨寮寰寸对寺寻导寿封射将尉尊小少尔尕尖尘尚尜尝尢尤尥尧尬就尴尸尹尺尻尼尽尾尿局屁层居屈屉届屋屎屏屐屑展屙属屠屡屣履屦屮屯山屹屺屿岁岂岈岌岍岐岑岔岖岗岘岙岚岛岜岢岣岩岫岬岭岱岳岵岷岸岽岿峁峄峋峒峙峡峤峥峦峨峪峭峰峻崂崃崆崇崎崔崖崛崞崤崦崧崩崭崮崴崽崾嵇嵊嵋嵌嵘嵛嵝嵩嵫嵬嵯嵴嶂嶙嶝嶷巅巍巛川州巡巢工左巧巨巩巫差巯己已巳巴巷巽巾币市布帅帆师希帏帐帑帔帕帖帘帙帚帛帜帝带帧席帮帱帷常帻帼帽幂幄幅幌幔幕幛幞幡幢干平年并幸幺幻幼幽广庀庄庆庇床庋序庐庑库应底庖店庙庚府庞废庠庥度座庭庳庵庶康庸庹庾廉廊廑廒廓廖廛廨廪廴延廷建廾廿开弁异弃弄弈弊弋式弑弓引弗弘弛弟张弥弦弧弩弪弭弯弱弹强弼彀彐归当录彖彗彘彝彡形彤彦彩彪彬彭彰影彳彷役彻彼往征徂径待徇很徉徊律後徐徒徕得徘徙徜御徨循徭微徵德徼徽心忄必忆忉忌忍忏忐忑忒忖志忘忙忝忠忡忤忧忪快忭忮忱念忸忻忽忾忿怀态怂怃怄怅怆怊怍怎怏怒怔怕怖怙怛怜思怠怡急怦性怨怩怪怫怯怵总怼怿恁恂恃恋恍恐恒恕恙恚恝恢恣恤恧恨恩恪恫恬恭息恰恳恶恸恹恺恻恼恽恿悃悄悉悌悍悒悔悖悚悛悝悟悠患悦您悫悬悭悯悱悲悴悸悻悼情惆惊惋惑惕惘惚惜惝惟惠惦惧惨惩惫惬惭惮惯惰想惴惶惹惺愀愁愆愈愉愍愎意愕愚感愠愣愤愦愧愫愿慈慊慌慎慑慕慝慢慧慨慰慵慷憋憎憔憝憧憨憩憬憷憾懂懈懊懋懑懒懔懦懵懿戆戈戊戋戌戍戎戏成我戒戕或戗战戚戛戟戡戢戤戥截戬戮戳戴户戽戾房所扁扃扇扈扉手扌才扎扑扒打扔托扛扣扦执扩扪扫扬扭扮扯扰扳扶批扼找承技抄抉把抑抒抓投抖抗折抚抛抟抠抡抢护报抨披抬抱抵抹抻押抽抿拂拄担拆拇拈拉拊拌拍拎拐拒拓拔拖拗拘拙拚招拜拟拢拣拥拦拧拨择括拭拮拯拱拳拴拶拷拼拽拾拿持挂指挈按挎挑挖挚挛挝挞挟挠挡挢挣挤挥挨挪挫振挲挹挺挽捂捃捅捆捉捋捌捍捎捏捐捕捞损捡换捣捧捩捭据捱捶捷捺捻掀掂掇授掉掊掌掎掏掐排掖掘掠探掣接控推掩措掬掭掮掰掳掴掷掸掺掼掾揄揆揉揍揎描提插揖揞揠握揣揩揪揭揲援揶揸揽揿搀搁搂搅搋搌搏搐搓搔搛搜搞搠搡搦搪搬搭搴携搽搿摁摄摅摆摇摈摊摒摔摘摞摧摩摭摸摹摺撂撄撅撇撑撒撕撖撙撞撤撩撬播撮撰撵撷撸撺撼擀擂擅操擎擐擒擗擘擞擢擤擦攀攉攒攘攥攫攮支攴攵收攸改攻放政故效敉敌敏救敕敖教敛敝敞敢散敦敫敬数敲整敷文斋斌斐斑斓斗料斛斜斟斡斤斥斧斩斫断斯新方於施旁旃旄旅旆旋旌旎族旒旖旗无既日旦旧旨早旬旭旮旯旰旱时旷旺昀昂昃昆昊昌明昏易昔昕昙昝星映春昧昨昭是昱昴昵昶昼显晁晃晋晌晏晒晓晔晕晖晗晚晟晡晤晦晨普景晰晴晶晷智晾暂暄暇暌暑暖暗暝暧暨暮暴暹暾曙曛曜曝曦曩曰曲曳更曷曹曼曾替最月有朊朋服朐朔朕朗望朝期朦木未末本札术朱朴朵机朽杀杂权杆杈杉杌李杏材村杓杖杜杞束杠条来杨杩杪杭杯杰杲杳杵杷杼松板极构枇枉枋析枕林枘枚果枝枞枢枣枥枧枨枪枫枭枯枰枳枵架枷枸柁柃柄柏某柑柒染柔柘柙柚柜柝柞柠柢查柩柬柯柰柱柳柴柽柿栀栅标栈栉栊栋栌栎栏树栓栖栗栝校栩株栲栳样核根格栽栾桀桁桂桃桄桅框案桉桊桌桎桐桑桓桔桕桠桡桢档桤桥桦桧桨桩桫桴桶桷梁梃梅梆梏梓梗梢梦梧梨梭梯械梳梵检棂棉棋棍棒棕棘棚棠棣森棰棱棵棹棺棼椁椅椋植椎椐椒椟椠椤椭椰椴椹椽椿楂楔楗楚楝楞楠楣楦楫楮楱楷楸楹楼榀概榄榆榇榈榉榍榔榕榘榛榜榧榨榫榭榱榴榷榻槁槊槌槎槐槔槛槟槠槭槲槽槿樊樗樘樟模樨横樯樱樵樽樾橄橇橐橘橙橛橡橥橱橹橼檀檄檎檐檑檗檠檩檫檬欠次欢欣欤欧欲欷欹欺款歃歆歇歉歌歙止正此步武歧歪歹死歼殁殂殃殄殆殇殉殊残殍殒殓殖殚殛殡殪殳殴段殷殿毁毂毅毋母每毒毓比毕毖毗毙毛毡毪毫毯毳毵毹毽氅氆氇氍氏氐民氓气氕氖氘氙氚氛氟氡氢氤氦氧氨氩氪氮氯氰氲水氵永氽汀汁求汆汇汉汊汐汔汕汗汛汜汝汞江池污汤汨汩汪汰汲汴汶汹汽汾沁沂沃沅沆沈沉沌沏沐沓沔沙沛沟没沣沤沥沦沧沩沪沫沭沮沱沲河沸油治沼沽沾沿泄泅泉泊泌泐泓泔法泖泗泛泞泠泡波泣泥注泪泫泮泯泰泱泳泵泶泷泸泺泻泼泽泾洁洄洇洋洌洎洒洗洙洚洛洞津洧洪洫洮洱洲洳洵洹活洼洽派流浃浅浆浇浈浊测浍济浏浑浒浓浔浙浚浜浞浠浣浦浩浪浮浯浴海浸浼涂涅消涉涌涎涑涓涔涕涛涝涞涟涠涡涣涤润涧涨涩涪涫涮涯液涵涸涿淀淄淅淆淇淋淌淑淖淘淙淝淞淠淡淤淦淫淬淮深淳混淹添淼清渊渌渍渎渐渑渔渖渗渚渝渠渡渣渤渥温渫渭港渲渴游渺湃湄湍湎湓湔湖湘湛湟湫湮湾湿溃溅溆溉溏源溘溜溟溢溥溧溪溯溱溲溴溶溷溺溻溽滁滂滇滋滏滑滓滔滕滗滚滞滟滠满滢滤滥滦滨滩滴滹漂漆漉漏漓演漕漠漤漩漪漫漭漯漱漳漶漾潆潇潋潍潘潜潞潢潦潭潮潲潴潸潺潼澄澈澉澌澍澎澜澡澧澳澶澹激濂濉濑濒濞濠濡濮濯瀑瀚瀛瀣瀵瀹灌灏灞火灬灭灯灰灵灶灸灼灾灿炀炅炉炊炎炒炔炕炖炙炜炝炫炬炭炮炯炱炳炷炸点炻炼炽烀烁烂烃烈烊烘烙烛烟烤烦烧烨烩烫烬热烯烷烹烽焉焊焐焓焕焖焘焙焚焦焯焰焱然煅煊煌煎煜煞煤煦照煨煮煲煳煸煺煽熄熊熏熔熘熙熟熠熨熬熳熵熹燃燎燔燕燠燥燧燮燹爆爝爨爪爬爰爱爵父爷爸爹爻爽爿片版牌牍牒牖牙牛牝牟牡牢牦牧物牮牯牲牵特牺牾牿犀犁犄犊犋犍犏犒犟犬犭犯犰犴状犷犸犹狁狂狃狄狈狍狎狐狒狗狙狞狠狡狨狩独狭狮狯狰狱狲狳狴狷狸狺狻狼猁猃猊猎猓猕猖猗猛猜猝猞猡猢猥猩猪猫猬献猱猴猷猸猹猾猿獍獐獒獗獠獬獭獯獾玄率玉王玎玑玖玛玟玢玩玫玮环现玲玳玷玺玻珀珂珈珉珊珍珏珐珑珙珞珠珥珧珩班珲球琅理琉琊琏琐琚琛琢琥琦琨琪琬琮琰琳琴琵琶琼瑁瑕瑗瑙瑚瑛瑜瑞瑟瑭瑰瑶瑷瑾璀璁璃璇璋璎璐璜璞璧璨璩璺瓒瓜瓞瓠瓢瓣瓤瓦瓮瓯瓴瓶瓷瓿甄甍甏甑甓甘甙甚甜生甥用甩甫甬甭甯田由甲申电男甸町画甾畀畅畈畋界畎畏畔留畚畛畜略畦番畲畴畸畹畿疃疆疋疏疑疒疔疖疗疙疚疝疟疠疡疣疤疥疫疬疮疯疰疱疲疳疴疵疸疹疼疽疾痂痃痄病症痈痉痊痍痒痔痕痖痘痛痞痢痣痤痦痧痨痪痫痰痱痴痹痼痿瘀瘁瘃瘅瘊瘌瘐瘕瘗瘘瘙瘛瘟瘠瘢瘤瘥瘦瘩瘪瘫瘭瘰瘳瘴瘵瘸瘼瘾瘿癀癃癌癍癔癖癜癞癣癫癯癸登白百皂的皆皇皈皋皎皑皓皖皙皤皮皱皲皴皿盂盅盆盈益盍盎盏盐监盒盔盖盗盘盛盟盥目盯盱盲直相盹盼盾省眄眇眈眉看眍眙眚真眠眢眦眨眩眭眯眵眶眷眸眺眼着睁睃睇睐睑睚睛睡睢督睥睦睨睫睬睹睽睾睿瞀瞄瞅瞌瞍瞎瞑瞒瞟瞠瞢瞥瞧瞩瞪瞬瞰瞳瞵瞻瞽瞿矍矗矛矜矢矣知矧矩矫矬短矮石矶矸矽矾矿砀码砂砉砌砍砑砒研砖砗砘砚砜砝砟砣砥砦砧砩砬砭砰破砷砸砹砺砻砼砾础硅硇硌硎硐硒硕硖硗硝硪硫硬硭确硷硼碇碉碌碍碎碑碓碗碘碚碛碜碟碡碣碥碧碰碱碲碳碴碹碾磁磅磉磊磋磐磔磕磙磨磬磲磴磷磺礁礅礓礞礤礴示礻礼社祀祁祆祈祉祓祖祗祚祛祜祝神祟祠祢祥祧票祭祯祷祸祺禀禁禄禅禊福禚禧禳禹禺离禽禾秀私秃秆秉秋种科秒秕秘租秣秤秦秧秩秫秭积称秸移秽稀稂稃稆程稍税稔稗稚稞稠稣稳稷稹稻稼稽稿穆穑穗穰穴究穷穸穹空穿窀突窃窄窆窈窍窑窒窕窖窗窘窜窝窟窠窥窦窨窬窭窳窿立竖站竞竟章竣童竦竭端竹竺竽竿笃笄笆笈笊笋笏笑笔笕笙笛笞笠笤笥符笨笪笫第笮笱笳笸笺笼笾筅筇等筋筌筏筐筑筒答策筘筚筛筝筠筢筮筱筲筵筷筹筻签简箅箍箐箔箕算箜箝管箢箦箧箨箩箪箫箬箭箱箴箸篁篆篇篌篑篓篙篚篝篡篥篦篪篮篱篷篼篾簇簋簌簏簖簟簦簧簪簸簿籀籁籍米籴类籼籽粉粑粒粕粗粘粜粝粞粟粢粤粥粪粮粱粲粳粹粼粽精糁糅糇糈糊糌糍糕糖糗糙糜糟糠糨糯糸系紊素索紧紫累絮絷綦綮縻繁繇纂纛纟纠纡红纣纤纥约级纨纩纪纫纬纭纯纰纱纲纳纵纶纷纸纹纺纽纾线绀绁绂练组绅细织终绉绊绋绌绍绎经绐绑绒结绔绕绗绘给绚绛络绝绞统绠绡绢绣绥绦继绨绩绪绫续绮绯绰绱绲绳维绵绶绷绸绺绻综绽绾绿缀缁缂缃缄缅缆缇缈缉缋缌缍缎缏缑缒缓缔缕编缗缘缙缚缛缜缝缟缠缡缢缣缤缥缦缧缨缩缪缫缬缭缮缯缰缱缲缳缴缵缶缸缺罂罄罅罐网罔罕罗罘罚罟罡罢罨罩罪置罱署罴罹罾羁羊羌美羔羚羝羞羟羡群羧羯羰羲羸羹羼羽羿翁翅翊翌翎翔翕翘翟翠翡翥翦翩翮翰翱翳翻翼耀老考耄者耆耋而耍耐耒耔耕耖耗耘耙耜耠耢耥耦耧耨耩耪耱耳耵耶耷耸耻耽耿聂聃聆聊聋职聍聒联聘聚聩聪聱聿肀肃肄肆肇肉肋肌肓肖肘肚肛肜肝肟肠股肢肤肥肩肪肫肭肮肯肱育肴肷肺肼肽肾肿胀胁胂胃胄胆背胍胎胖胗胙胚胛胜胝胞胡胤胥胧胨胩胪胫胬胭胯胰胱胲胳胴胶胸胺胼能脂脆脉脊脍脎脏脐脑脒脓脔脖脘脚脞脬脯脱脲脶脸脾腆腈腊腋腌腐腑腓腔腕腙腚腠腥腧腩腭腮腰腱腴腹腺腻腼腽腾腿膀膂膈膊膏膑膘膛膜膝膣膦膨膪膳膺膻臀臁臂臃臆臊臌臣臧自臬臭至致臻臼臾舀舁舂舄舅舆舌舍舐舒舔舛舜舞舟舡舢舣舨航舫般舭舯舰舱舳舴舵舶舷舸船舻舾艄艇艉艋艏艘艚艟艨艮良艰色艳艴艹艺艽艾艿节芄芈芊芋芍芎芏芑芒芗芘芙芜芝芟芡芤芥芦芨芩芪芫芬芭芮芯芰花芳芴芷芸芹芽芾苁苄苇苈苊苋苌苍苎苏苑苒苓苔苕苗苘苛苜苞苟苠苡苣苤若苦苫苯英苴苷苹苻茁茂范茄茅茆茇茈茉茌茎茏茑茔茕茗茚茛茜茧茨茫茬茭茯茱茳茴茵茶茸茹茺茼荀荃荆荇草荏荐荑荒荔荚荛荜荞荟荠荡荣荤荥荦荧荨荩荪荫荬荭荮药荷荸荻荼荽莅莆莉莎莒莓莘莛莜莞莠莨莩莪莫莰莱莲莳莴莶获莸莹莺莼莽菀菁菅菇菊菌菏菔菖菘菜菝菟菠菡菥菩菪菰菱菲菸菹菽萁萃萄萆萋萌萍萎萏萑萘萜萝萤营萦萧萨萱萸萼落葆葑著葙葚葛葜葡董葩葫葬葭葱葳葵葶葸葺蒂蒇蒈蒉蒋蒌蒎蒗蒙蒜蒡蒯蒲蒴蒸蒹蒺蒽蒿蓁蓄蓉蓊蓍蓐蓑蓓蓖蓝蓟蓠蓣蓥蓦蓬蓰蓼蓿蔌蔑蔓蔗蔚蔟蔡蔫蔬蔷蔸蔹蔺蔻蔼蔽蕃蕈蕉蕊蕖蕙蕞蕤蕨蕲蕴蕹蕺蕻蕾薄薅薇薏薛薜薤薨薪薮薯薰薷薹藁藉藏藐藓藕藜藤藩藻藿蘅蘑蘖蘧蘩蘸蘼虍虎虏虐虑虔虚虞虢虫虬虮虱虹虺虻虼虽虾虿蚀蚁蚂蚊蚋蚌蚍蚓蚕蚜蚝蚣蚤蚧蚨蚩蚪蚬蚯蚰蚱蚴蚵蚶蚺蛀蛄蛆蛇蛉蛊蛋蛎蛏蛐蛑蛔蛘蛙蛛蛞蛟蛤蛩蛭蛮蛰蛱蛲蛳蛴蛸蛹蛾蜀蜂蜃蜇蜈蜉蜊蜍蜒蜓蜕蜗蜘蜚蜜蜞蜡蜢蜣蜥蜩蜮蜱蜴蜷蜻蜾蜿蝇蝈蝉蝌蝎蝓蝗蝙蝠蝣蝤蝥蝮蝰蝴蝶蝻蝼蝽蝾螂螃螅螈螋融螓螗螟螨螫螬螭螯螳螵螺螽蟀蟆蟊蟋蟑蟒蟓蟛蟠蟥蟪蟮蟹蟾蠃蠊蠓蠕蠖蠛蠡蠢蠲蠹蠼血衄衅行衍衔街衙衡衢衣衤补表衩衫衬衮衰衲衷衽衾衿袁袂袄袅袈袋袍袒袖袜袢袤被袭袱袷袼裁裂装裆裉裎裒裔裕裘裙裟裢裣裤裥裨裰裱裳裴裸裹裼裾褂褊褐褒褓褙褚褛褡褥褪褫褰褴褶襁襄襞襟襦襻西要覃覆见观规觅视觇览觉觊觋觌觎觏觐觑角觖觚觜觞解觥触觫觯觳言訇訾詈詹誉誊誓謇謦警譬讠计订讣认讥讦讧讨让讪讫训议讯记讲讳讴讵讶讷许讹论讼讽设访诀证诂诃评诅识诈诉诊诋诌词诎诏译诒诓诔试诖诗诘诙诚诛诜话诞诟诠诡询诣诤该详诧诨诩诫诬语诮误诰诱诲诳说诵诶请诸诹诺读诼诽课诿谀谁谂调谄谅谆谇谈谊谋谌谍谎谏谐谑谒谓谔谕谖谗谘谙谚谛谜谝谟谠谡谢谣谤谥谦谧谨谩谪谫谬谭谮谯谰谱谲谳谴谵谶谷豁豆豇豉豌豕豚象豢豪豫豳豸豹豺貂貅貉貊貌貔貘贝贞负贡财责贤败账货质贩贪贫贬购贮贯贰贱贲贳贴贵贶贷贸费贺贻贼贽贾贿赀赁赂赃资赅赆赇赈赉赊赋赌赍赎赏赐赓赔赕赖赘赙赚赛赜赝赞赠赡赢赣赤赦赧赫赭走赳赴赵赶起趁趄超越趋趑趔趟趣趱足趴趵趸趺趼趾趿跃跄跆跋跌跎跏跑跖跗跚跛距跞跟跣跤跨跪跫跬路跳践跷跸跹跺跻跽踅踉踊踌踏踔踝踞踟踢踣踩踪踬踮踯踱踵踹踺踽蹀蹁蹂蹄蹇蹈蹉蹊蹋蹑蹒蹙蹦蹩蹬蹭蹯蹰蹲蹴蹶蹼蹿躁躅躇躏躐躔躜躞身躬躯躲躺軎车轧轨轩轫转轭轮软轰轱轲轳轴轵轶轷轸轹轺轻轼载轾轿辁辂较辄辅辆辇辈辉辊辋辍辎辏辐辑输辔辕辖辗辘辙辚辛辜辞辟辣辨辩辫辰辱辶边辽达迁迂迄迅过迈迎运近迓返迕还这进远违连迟迢迤迥迦迨迩迪迫迭迮述迳迷迸迹追退送适逃逄逅逆选逊逋逍透逐逑递途逖逗通逛逝逞速造逡逢逦逭逮逯逵逶逸逻逼逾遁遂遄遇遍遏遐遑遒道遗遘遛遢遣遥遨遭遮遴遵遽避邀邂邃邈邋邑邓邕邗邙邛邝邡邢那邦邪邬邮邯邰邱邳邴邵邶邸邹邺邻邾郁郄郅郇郊郎郏郐郑郓郗郛郜郝郡郢郦郧部郫郭郯郴郸都郾鄂鄄鄙鄞鄢鄣鄯鄱鄹酃酆酉酊酋酌配酎酏酐酒酗酚酝酞酡酢酣酤酥酩酪酬酮酯酰酱酲酴酵酶酷酸酹酽酾酿醅醇醉醋醌醍醐醑醒醚醛醢醣醪醭醮醯醴醵醺采釉释里重野量金釜鉴銎銮鋈錾鍪鎏鏊鏖鐾鑫钅钆钇针钉钊钋钌钍钎钏钐钒钓钔钕钗钙钚钛钜钝钞钟钠钡钢钣钤钥钦钧钨钩钪钫钬钭钮钯钰钱钲钳钴钵钶钷钸钹钺钻钼钽钾钿铀铁铂铃铄铅铆铈铉铊铋铌铍铎铐铑铒铕铖铗铘铙铛铜铝铞铟铠铡铢铣铤铥铧铨铩铪铫铬铭铮铯铰铱铲铳铴铵银铷铸铹铺铼铽链铿销锁锂锃锄锅锆锇锈锉锊锋锌锍锎锏锐锑锒锓锔锕锖锗锘错锚锛锝锞锟锡锢锣锤锥锦锨锩锪锫锬锭键锯锰锱锲锴锵锶锷锸锹锺锻锼锾锿镀镁镂镄镅镆镇镉镊镌镍镎镏镐镑镒镓镔镖镗镘镙镛镜镝镞镟镡镢镣镤镥镦镧镨镩镪镫镬镭镯镰镱镲镳镶长门闩闪闫闭问闯闰闱闲闳间闵闶闷闸闹闺闻闼闽闾阀阁阂阃阄阅阆阈阉阊阋阌阍阎阏阐阑阒阔阕阖阗阙阚阜阝队阡阢阪阮阱防阳阴阵阶阻阼阽阿陀陂附际陆陇陈陉陋陌降限陔陕陛陟陡院除陧陨险陪陬陲陴陵陶陷隅隆隈隋隍随隐隔隗隘隙障隧隰隳隶隹隼隽难雀雁雄雅集雇雉雌雍雎雏雒雕雠雨雩雪雯雳零雷雹雾需霁霄霆震霈霉霍霎霏霓霖霜霞霪霭霰露霸霹霾青靓靖静靛非靠靡面靥革靳靴靶靼鞅鞋鞍鞑鞒鞔鞘鞠鞣鞫鞭鞯鞲鞴韦韧韩韪韫韬韭音韵韶页顶顷顸项顺须顼顽顾顿颀颁颂颃预颅领颇颈颉颊颌颍颏颐频颓颔颖颗题颚颛颜额颞颟颠颡颢颤颥颦颧风飑飒飓飕飘飙飚飞食飧飨餍餐餮饔饕饣饥饧饨饩饪饫饬饭饮饯饰饱饲饴饵饶饷饺饼饽饿馀馁馄馅馆馇馈馊馋馍馏馐馑馒馓馔馕首馗馘香馥馨马驭驮驯驰驱驳驴驵驶驷驸驹驺驻驼驽驾驿骀骁骂骄骅骆骇骈骊骋验骏骐骑骒骓骖骗骘骚骛骜骝骞骟骠骡骢骣骤骥骧骨骰骱骶骷骸骺骼髀髁髂髅髋髌髑髓高髟髡髦髫髭髯髹髻鬃鬈鬏鬓鬟鬣鬯鬲鬻鬼魁魂魃魄魅魇魈魉魍魏魑魔鱼鱿鲁鲂鲅鲆鲇鲈鲋鲍鲎鲐鲑鲒鲔鲕鲚鲛鲜鲞鲟鲠鲡鲢鲣鲤鲥鲦鲧鲨鲩鲫鲭鲮鲰鲱鲲鲳鲴鲵鲶鲷鲸鲺鲻鲼鲽鳃鳄鳅鳆鳇鳊鳋鳌鳍鳎鳏鳐鳓鳔鳕鳖鳗鳘鳙鳜鳝鳞鳟鳢鸟鸠鸡鸢鸣鸥鸦鸨鸩鸪鸫鸬鸭鸯鸱鸲鸳鸵鸶鸷鸸鸹鸺鸽鸾鸿鹁鹂鹃鹄鹅鹆鹇鹈鹉鹊鹋鹌鹎鹏鹑鹕鹗鹘鹚鹛鹜鹞鹣鹤鹦鹧鹨鹩鹪鹫鹬鹭鹰鹱鹳鹾鹿麂麇麈麋麒麓麝麟麦麴麸麻麽麾黄黉黍黎黏黑黔默黛黜黝黟黠黢黥黧黩黪黯黹黻黼黾鼋鼍鼎鼐鼓鼗鼙鼠鼢鼬鼯鼷鼹鼻鼽鼾齄齐齑齿龀龃龄龅龆龇龈龉龊龋龌龙龚龛龟龠';
+var GBSET={};
+(function(){ for(var i=0;i<GB.length;i++) GBSET[GB.charCodeAt(i)]=1; })();
+
+function cleanName(s){
+  return String(s==null?'':s)
+    .replace(/[\u0000-\u001f\u007f<>"'`\\\/]/g,'')
+    .replace(/\s+/g,' ')
+    .trim()
+    .slice(0,NAME_MAX);
+}
+/* 昵称只允许中文简体汉字（GB2312 常用字）——字母、数字、空格、标点、其它语言与生僻字一律拒 */
+/* GB2312 里混进了极少数只有繁体用法的字（如「後」），单独剔掉 */
+var TRADONLY={'後':1};
+function nameHasRare(v){
+  for(var i=0;i<v.length;i++){
+    var c=v.charCodeAt(i);
+    if(!GBSET[c]) return true;
+    if(TRADONLY[v.charAt(i)]) return true;
+  }
+  return false;
+}
+function nameBad(v){
+  var cjk=v.replace(/[^\u4e00-\u9fff]/g,'');   // 只留汉字再整体比对，治“妈 妈”“女 马”
+  if(!cjk) return 1;
+  var i;
+  for(i=0;i<BAD_HATE.length;i++){ if(cjk.indexOf(BAD_HATE[i])>=0) return 3; }
+  for(i=0;i<BAD_CJK.length;i++){ if(cjk.indexOf(BAD_CJK[i])>=0) return 1; }
+  for(i=0;i<BAD_POL.length;i++){ if(cjk.indexOf(BAD_POL[i])>=0) return 2; }
+  for(i=0;i<BAD_EXTRA.length;i++){ if(cjk.indexOf(BAD_EXTRA[i])>=0) return 2; }
+  return 0;                                   // 0 通过 / 1 辱骂类 / 2 政治敏感类 / 3 性别对立类
+}
+function safeName(s){
+  var v=cleanName(s);
+  if(!v) return '';
+  if(nameHasRare(v)) return '';
+  if(nameBad(v)) return '';
+  return v;
+}
+var NAMEPRE=['玩家','棋手','过客','路人','闲人','棋友','观棋','听棋'];
+var NAMECH='春夏秋冬东南西北金木水火土山川风云星辰日月松竹梅兰';
+function defaultName(){
+  var p=NAMEPRE[Math.floor(Math.random()*NAMEPRE.length)];
+  var a=NAMECH.charAt(Math.floor(Math.random()*NAMECH.length));
+  var b=NAMECH.charAt(Math.floor(Math.random()*NAMECH.length));
+  return p+a+b;                                 // 全汉字，不放数字
+}
+
+
+/* ===================== 提示气泡 ===================== */
+function qToast(msg){
+  var el=document.getElementById('toast');
+  if(!el) return;
+  el.textContent=msg; el.className='on';
+  clearTimeout(qToast._t);
+  qToast._t=setTimeout(function(){ el.className=''; }, 1900);
+}
+
+/* ===================== 迷你 MQTT（WebSocket） ===================== */
+function mqEncStr(s){
+  var b=new TextEncoder().encode(s), out=new Uint8Array(2+b.length);
+  out[0]=(b.length>>8)&255; out[1]=b.length&255; out.set(b,2);
+  return out;
+}
+function mqEncVar(n){
+  var a=[];
+  do{ var d=n%128; n=Math.floor(n/128); if(n>0) d|=128; a.push(d); }while(n>0);
+  return new Uint8Array(a);
+}
+function mqCat(list){
+  var total=0,i;
+  for(i=0;i<list.length;i++) total+=list[i].length;
+  var out=new Uint8Array(total), off=0;
+  for(i=0;i<list.length;i++){ out.set(list[i],off); off+=list[i].length; }
+  return out;
+}
+function mqFrame(hdr,parts){ var body=mqCat(parts); return mqCat([new Uint8Array([hdr]), mqEncVar(body.length), body]); }
+
+var MBROKER='wss://broker.emqx.io:8084/mqtt';
+var MQB={ws:null, buf:new Uint8Array(0), uid:Math.random().toString(36).slice(2,10),
+  topic:'', closed:true, hbi:null, pidi:1, up:false};
+
+MQB.open=function(topic){
+  var self=this;
+  self.topic=topic; self.closed=false; self.buf=new Uint8Array(0); self.up=false;
+  var cid='qc'+self.uid+Math.floor(Math.random()*10000);
+  var ws;
+  try{ ws=new WebSocket(MBROKER,['mqtt']); }
+  catch(e){ qToast('连不上服务器，请重试'); return; }
+  self.ws=ws;
+  ws.binaryType='arraybuffer';
+  ws.onopen=function(){
+    ws.send(mqFrame(0x10,[mqCat([new Uint8Array([0,4,77,81,84,84,4,2,0,60]), mqEncStr(cid)])]));
+  };
+  ws.onmessage=function(ev){
+    var data=new Uint8Array(ev.data);
+    var nb=new Uint8Array(self.buf.length+data.length);
+    nb.set(self.buf,0); nb.set(data,self.buf.length); self.buf=nb;
+    self.parse();
+  };
+  ws.onerror=function(){};
+  ws.onclose=function(){
+    self.up=false;
+    if(self.hbi){ clearInterval(self.hbi); self.hbi=null; }
+    if(NQ.inRoom && !self.closed){
+      setTimeout(function(){ if(!self.closed) self.open(self.topic); }, 1800);
+    }
+  };
+};
+
+MQB.parse=function(){
+  var b=this.buf;
+  while(b.length>=2){
+    var mul=1,len=0,idx=1,x;
+    while(true){
+      if(idx>=b.length) return;
+      x=b[idx++]; len+=(x&127)*mul; mul*=128;
+      if(!(x&128)) break;
+    }
+    if(b.length<idx+len) return;
+    var hdr=b[0], payload=b.subarray(idx, idx+len);
+    this.buf=b.subarray(idx+len); b=this.buf;
+    this.onPacket(hdr,payload);
+  }
+};
+
+MQB.onPacket=function(hdr,payload){
+  var type=hdr>>4, self=this;
+  if(type===2){
+    if(payload[1]!==0){ qToast('连不上服务器，请重试'); return; }
+    self.up=true;
+    var pid=self.pidi++;
+    var sub=mqCat([new Uint8Array([(pid>>8)&255, pid&255]), mqEncStr(self.topic), new Uint8Array([0])]);
+    try{ self.ws.send(mqFrame(0x82,[sub])); }catch(e){}
+    if(self.hbi) clearInterval(self.hbi);
+    self.hbi=setInterval(function(){
+      try{ if(self.ws && self.ws.readyState===1) self.ws.send(new Uint8Array([192,0])); }catch(e){}
+    },25000);
+    onMqUp();
+  } else if(type===3){
+    var tl=(payload[0]<<8)|payload[1];
+    var body=payload.subarray(2+tl);
+    var txt=new TextDecoder().decode(body);
+    var o=null;
+    try{ o=JSON.parse(txt); }catch(e){ return; }
+    if(o && o.from!==self.uid) onNetMsg(o);
+  }
+};
+
+MQB.send=function(o){
+  if(!this.ws || this.ws.readyState!==1 || !this.up) return;
+  o.from=this.uid;
+  var body=mqCat([mqEncStr(this.topic), new TextEncoder().encode(JSON.stringify(o))]);
+  try{ this.ws.send(mqFrame(0x30,[body])); }catch(e){}
+};
+
+MQB.close=function(){
+  this.closed=true;
+  if(this.hbi){ clearInterval(this.hbi); this.hbi=null; }
+  try{ if(this.ws) this.ws.close(); }catch(e){}
+  this.ws=null; this.up=false;
+};
+
+/* ===================== 联机状态 ===================== */
+var NQ={role:null, inRoom:false, ready:false, code:'', myName:'', oppName:'',
+  oppUid:'', oppOnline:false, lastOpp:0, seq:0, inSeq:0, lastGuestAct:0,
+  asked:null, ask:null, askTimer:null, askWait:null, helloIv:null, joinTries:0,
+  actSeq:0, toldFull:0, recv:false};
+var DQ={h:0, g:0, done:false, w:null, rolling:false};
+var HSIDE='r';                    // 房主执哪一方
+var WINNER=null;                  // '红' / '黑'
+var LOGQ=[];                      // 日志（联机同步用）
+
+function mySide(){ return NQ.role==='host' ? HSIDE : (HSIDE==='r'?'b':'r'); }
+function oppSide(){ return otherS(mySide()); }
+
+/* ---------- 状态打包 / 还原 ---------- */
+function packQ(){
+  return {b:B.map(function(p){ return p||'.'; }).join(''), tn:TURN, hs:HSIDE,
+    ov:OVER?1:0, wn:WINNER||'', lg:LOGQ.slice(-60),
+    dd:{h:DQ.h, g:DQ.g, done:DQ.done, w:DQ.w}};
+}
+function applyQ(st){
+  if(!st || typeof st.b!=='string') return;
+  B=st.b.split('').map(function(ch){ return ch==='.'?0:ch; });
+  TURN=st.tn==='b'?'b':'r'; HSIDE=st.hs==='b'?'b':'r';
+  OVER=!!st.ov; WINNER=st.wn||null;
+  if(st.dd){ DQ.h=st.dd.h|0; DQ.g=st.dd.g|0; DQ.done=!!st.dd.done; DQ.w=st.dd.w||null; }
+  SEL=-1; LEGAL=[]; THINKING=false;
+  if(st.lg && st.lg.length){ LOGQ=st.lg.slice(); renderLogFull(); }
+  updateTurnUI(); draw(); renderNet();
+}
+function renderLogFull(){
+  if(!logEl) return;
+  logEl.innerHTML='';
+  for(var i=0;i<LOGQ.length;i++){
+    var d=document.createElement('div'); d.innerHTML=LOGQ[i]; logEl.appendChild(d);
+  }
+  logEl.scrollTop=logEl.scrollHeight;
+}
+function broadcast(){
+  if(MODE!=='net' || NQ.role!=='host') return;
+  NQ.seq++;
+  MQB.send({t:'state', seq:NQ.seq, nm:NQ.myName, gn:NQ.oppName, st:packQ()});
+}
+
+/* ---------- 房间码 ---------- */
+var CODE_CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newCode(){
+  var s='',i;
+  for(i=0;i<6;i++) s+=CODE_CH.charAt(Math.floor(Math.random()*CODE_CH.length));
+  return s;
+}
+function qTopic(code){ return 'doubao/chess/rm1/'+code; }
+
+/* ---------- 连接 ---------- */
+function onMqUp(){
+  if(!NQ.inRoom) return;
+  if(NQ.role==='host'){
+    renderNet();
+  } else {
+    NQ.joinTries=0;
+    sendHello();
+    if(NQ.helloIv) clearInterval(NQ.helloIv);
+    NQ.helloIv=setInterval(function(){
+      if(NQ.ready || !NQ.inRoom){ clearInterval(NQ.helloIv); NQ.helloIv=null; return; }
+      NQ.joinTries++;
+      if(NQ.joinTries>8){
+        clearInterval(NQ.helloIv); NQ.helloIv=null;
+        qToast('房间不存在，或房主已经离开');
+        leaveRoom(true);
+        return;
+      }
+      sendHello();
+    }, 1200);
+  }
+}
+function sendHello(){ MQB.send({t:'hello', nm:NQ.myName}); }
+
+function createRoom(){
+  leaveRoom(true);
+  NQ.role='host'; NQ.code=newCode(); NQ.inRoom=true; NQ.ready=false;
+  NQ.oppUid=''; NQ.oppOnline=false; NQ.oppName=''; NQ.seq=0; NQ.lastGuestAct=0;
+  MQB.open(qTopic(NQ.code));
+  renderNet();
+}
+function joinRoom(code){
+  code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+  if(code.length!==6){ qToast('请输入 6 位房间码'); return; }
+  leaveRoom(true);
+  NQ.role='guest'; NQ.code=code; NQ.inRoom=true; NQ.ready=false;
+  NQ.oppUid=''; NQ.oppOnline=false; NQ.oppName=''; NQ.inSeq=0; NQ.actSeq=0;
+  MQB.open(qTopic(code));
+  renderNet();
+}
+function leaveRoom(silent){
+  if(NQ.inRoom && !silent) MQB.send({t:'bye'});
+  if(NQ.helloIv){ clearInterval(NQ.helloIv); NQ.helloIv=null; }
+  hideAskNet();
+  if(NQ.askWait){ clearTimeout(NQ.askWait); NQ.askWait=null; }
+  NQ.asked=null;
+  MQB.close();
+  NQ.inRoom=false; NQ.ready=false; NQ.oppUid=''; NQ.oppOnline=false;
+  NQ.oppName=''; NQ.role=null; NQ.code='';
+  DQ={h:0,g:0,done:false,w:null,rolling:false};
+  HSIDE='r';
+  if(MODE==='net'){ OVER=false; WINNER=null; TURN='r'; }
+  renderNet(); updateTurnUI(); draw();
+}
+
+/* ---------- 收消息 ---------- */
+function onNetMsg(o){
+  NQ.lastOpp=Date.now();
+  if(o.t!=='hb') NQ.oppOnline=true;
+
+  if(NQ.role==='host'){
+    if(o.t==='hello'){
+      var live = NQ.oppUid && NQ.oppUid!==o.from && NQ.oppOnline && (Date.now()-NQ.lastOpp)<13000;
+      if(live && NQ.ready){ MQB.send({t:'full', to:o.from}); return; }
+      var isNew = NQ.oppUid!==o.from;
+      NQ.oppUid=o.from; NQ.ready=true; NQ.oppOnline=true; NQ.lastGuestAct=0;
+      if(isNew){
+        var gn=safeName(o.nm);
+        if(gn) NQ.oppName=gn;
+        if(!NQ.oppName) NQ.oppName='对手';
+      }
+      MQB.send({t:'welcome', to:o.from, seq:NQ.seq});
+      broadcast();
+      renderNet(); updateTurnUI(); draw();
+    } else if(o.t==='act'){ applyAct(o); }
+    else if(o.t==='dice'){
+      if(NQ.oppUid===o.from && !DQ.done){
+        DQ.g=Math.max(1,Math.min(6,o.v|0));
+        resolveDice();
+        broadcast(); renderNet(); draw();
+      }
+    }
+    else if(o.t==='ask'){ if(NQ.oppUid===o.from) showAskNet(o.kind, o.side); }
+    else if(o.t==='askres'){
+      if(NQ.oppUid===o.from){
+        resolveAsked(!!o.ok);
+        if(o.ok) applyNetAction(o.kind, NQ.askedSide || null);
+      }
+    }
+    else if(o.t==='name'){
+      if(NQ.oppUid===o.from){ var g2=safeName(o.nm); if(g2){ NQ.oppName=g2; broadcast(); renderNet(); } }
+    }
+    else if(o.t==='bye'){
+      NQ.oppUid=''; NQ.ready=false; NQ.oppOnline=false;
+      logLine('<span class="hl">对方离开了房间</span>');
+      renderNet(); updateTurnUI(); draw();
+    }
+  }
+
+  else if(NQ.role==='guest'){
+    if(o.t==='welcome'){
+      if(o.to && o.to!==MQB.uid) return;
+      if(NQ.helloIv){ clearInterval(NQ.helloIv); NQ.helloIv=null; }
+      NQ.ready=true; NQ.oppOnline=true; NQ.inSeq=o.seq||0;
+      if(o.nm){ var n1=safeName(o.nm); if(n1) NQ.oppName=n1; }
+      if(!NQ.oppName) NQ.oppName='房主';
+      renderNet();
+    }
+    else if(o.t==='state'){
+      if(o.seq && o.seq<=NQ.inSeq) return;
+      NQ.inSeq=o.seq||NQ.inSeq;
+      if(o.nm){ var n2=safeName(o.nm); if(n2) NQ.oppName=n2; }
+      applyQ(o.st);
+    }
+    else if(o.t==='full'){
+      NQ.toldFull=Date.now();
+      qToast('房间已满，换一个房间码吧');
+      leaveRoom(true);
+    }
+    else if(o.t==='ask'){ showAskNet(o.kind, o.side); }
+    else if(o.t==='askres'){
+      if(o.to && o.to!==MQB.uid) return;
+      resolveAsked(!!o.ok);
+    }
+    else if(o.t==='deny'){
+      if(o.to && o.to!==MQB.uid) return;
+      qToast('这一步没被接受，已同步房间棋局');
+      SEL=-1; LEGAL=[]; draw();
+    }
+    else if(o.t==='bye'){
+      NQ.ready=false; NQ.oppOnline=false;
+      logLine('<span class="hl">房主离开了房间</span>');
+      renderNet(); updateTurnUI(); draw();
+    }
+  }
+}
+
+/* ---------- 房主校验客人的操作 ---------- */
+function applyAct(m){
+  var deny=function(){ MQB.send({t:'deny', to:m.from}); broadcast(); };
+  if(NQ.oppUid!==m.from){ deny(); return; }
+  if(m.id){
+    if(m.id<=NQ.lastGuestAct){ broadcast(); return; }
+    NQ.lastGuestAct=m.id;
+  }
+  if(OVER){ deny(); return; }
+  if(TURN===HSIDE){ deny(); return; }
+  var legal=legalMoves(B,TURN), ok=false, k;
+  for(k=0;k<legal.length;k++){ if(legal[k].f===(m.f|0) && legal[k].t===(m.to|0)){ ok=true; break; } }
+  if(!ok){ deny(); return; }
+  NQ.recv=true;
+  doMove({f:m.f|0, t:m.to|0});
+  NQ.recv=false;
+  broadcast();
+}
+
+/* ---------- 悔棋 / 重开：要对方同意 ---------- */
+function showAskNet(kind, side){
+  if(!kind) return;
+  NQ.ask={kind:kind, side:side||null};
+  var who = NQ.oppName || '对方';
+  var txt = kind==='restart' ? (who+' 想重开一局，同意吗？') : (who+' 想悔棋，同意吗？');
+  var bar=document.getElementById('qAskBar');
+  document.getElementById('qAskTxt').textContent=txt;
+  bar.classList.remove('hide');
+  if(NQ.askTimer) clearTimeout(NQ.askTimer);
+  NQ.askTimer=setTimeout(hideAskNet, 25000);
+}
+function hideAskNet(){
+  NQ.ask=null;
+  if(NQ.askTimer){ clearTimeout(NQ.askTimer); NQ.askTimer=null; }
+  var b=document.getElementById('qAskBar'); if(b) b.classList.add('hide');
+}
+function answerAsk(ok){
+  var a=NQ.ask; if(!a) return;
+  hideAskNet();
+  MQB.send({t:'askres', kind:a.kind, ok:!!ok});
+  if(ok && NQ.role==='host') applyNetAction(a.kind, a.side);
+  renderNet();
+}
+function askNet(kind){
+  if(MODE!=='net' || !NQ.inRoom || !NQ.ready || !MQB.up){ qToast('等对手进来再说'); return; }
+  if(NQ.asked || NQ.ask){ qToast('已经发出请求，等对方回应'); return; }
+  if(kind==='undo' && !HIST.length){ qToast('还没走过棋'); return; }
+  NQ.asked={kind:kind};
+  NQ.askedSide=mySide();
+  MQB.send({t:'ask', kind:kind, side:mySide()});
+  qToast('已发出请求，等对方同意');
+  if(NQ.askWait) clearTimeout(NQ.askWait);
+  NQ.askWait=setTimeout(function(){
+    if(NQ.asked){ NQ.asked=null; NQ.askedSide=null; qToast('对方没回应'); }
+  }, 25000);
+}
+function resolveAsked(ok){
+  if(!NQ.asked) return;
+  NQ.asked=null;
+  if(NQ.askWait){ clearTimeout(NQ.askWait); NQ.askWait=null; }
+  qToast(ok?'对方同意了':'对方拒绝了');
+  if(!ok) NQ.askedSide=null;
+}
+
+/* 房主执行：restart / undo(side) */
+function applyNetAction(kind, side){
+  if(kind==='restart'){
+    var keepH=HSIDE, keepD={h:DQ.h,g:DQ.g,done:DQ.done,w:DQ.w};
+    B=INIT.slice(); TURN='r'; SEL=-1; LEGAL=[]; HIST=[]; LAST=null;
+    OVER=false; WINNER=null; THINKING=false;
+    HSIDE=keepH; DQ={h:keepD.h,g:keepD.g,done:keepD.done,w:keepD.w,rolling:false};
+    LOGQ=[]; if(logEl) logEl.innerHTML='';
+    logLine('<span class="hl">新局开始</span> · 联机对战');
+    updateTurnUI(); draw(); broadcast(); renderNet();
+  } else if(kind==='undo'){
+    var s = side || (NQ.role==='host' ? NQ.oppUid && oppSide() : mySide());
+    if(s!=='r' && s!=='b') s=mySide();
+    var j=-1, i;
+    for(i=HIST.length-1;i>=0;i--){ if(HIST[i].turn===s){ j=i; break; } }
+    if(j<0){ qToast('没有可以悔的棋'); return; }
+    restoreFrame(j);
+    logLine('<span class="hl">悔棋</span> · '+(s==='r'?'红方':'黑方'));
+    updateTurnUI(); draw(); broadcast();
+  }
+}
+function restoreFrame(idx){
+  var h=HIST[idx];
+  B=h.b.slice(); TURN=h.turn; LAST=h.last;
+  HIST=HIST.slice(0,idx);
+  OVER=false; WINNER=null; SEL=-1; LEGAL=[]; THINKING=false;
+}
+
+/* ---------- 骰子定先手 ---------- */
+function resolveDice(){
+  if(DQ.done || !DQ.h || !DQ.g) return;
+  if(DQ.h===DQ.g){
+    logLine('<span class="hl">掷骰子</span> · 都是 '+DQ.h+' 点，重掷');
+    DQ.h=0; DQ.g=0;
+    if(NQ.role==='host'){ QD_ResetGuest = true; }   // 让客人界面也清空
+    return;
+  }
+  DQ.done=true;
+  DQ.w = (DQ.h>DQ.g) ? 'host' : 'guest';
+  HSIDE = (DQ.w==='host') ? 'r' : 'b';
+  TURN='r'; OVER=false; WINNER=null; SEL=-1; LEGAL=[]; HIST=[]; LAST=null;
+  B=INIT.slice();
+  LOGQ=[]; if(logEl) logEl.innerHTML='';
+  logLine('<span class="hl">掷骰定先手</span> · 房主 '+DQ.h+' 点，客人 '+DQ.g+' 点');
+  logLine((DQ.w==='host'?'房主':'客人')+' 点数大，执红先行');
+  updateTurnUI(); draw();
+}
+var QD_ResetGuest=false;
+
+function rollDice(){
+  if(MODE!=='net' || !NQ.inRoom || !NQ.ready || !MQB.up){ qToast('等对手进来再掷骰子'); return; }
+  if(DQ.done) return;
+  var key = (NQ.role==='host') ? 'h' : 'g';
+  if(DQ[key]){ qToast('你已经掷过了'); return; }
+  if(DQ.rolling) return;
+  DQ.rolling=true;
+  var el=document.getElementById('qDiceMine'), btn=document.getElementById('qBtnDice');
+  if(btn) btn.disabled=true;
+  var iv=setInterval(function(){
+    if(el){ el.textContent=1+Math.floor(Math.random()*6); el.className='dface roll'; }
+  }, 65);
+  setTimeout(function(){
+    clearInterval(iv);
+    DQ.rolling=false;
+    var v=1+Math.floor(Math.random()*6);
+    if(NQ.role==='host'){ DQ.h=v; resolveDice(); broadcast(); }
+    else { DQ.g=v; MQB.send({t:'dice', v:v}); }
+    if(el){ el.textContent=v; el.className='dface'; }
+    renderNet(); updateTurnUI(); draw();
+  }, 640);
+}
+
+/* ---------- 联机界面渲染 ---------- */
+function netLive(){ return MODE==='net' && NQ.inRoom; }
+function renderNet(){
+  var inN = (MODE==='net');
+  var nameRow=document.getElementById('qNameRow');
+  var idle=document.getElementById('qNetIdle');
+  var live=document.getElementById('qNetLive');
+  var stat=document.getElementById('qNetStat');
+  var dot=document.getElementById('qNetDot');
+  if(!idle||!live) return;
+  if(nameRow){
+    nameRow.style.display = inN ? 'flex' : 'none';
+    var inp=document.getElementById('qInpName');
+    if(inp && inN && document.activeElement!==inp && inp.value!==NQ.myName) inp.value=NQ.myName;
+  }
+  if(!inN){ idle.classList.add('hide'); live.classList.add('hide'); return; }
+
+  var inRoom=!!NQ.inRoom;
+  idle.classList.toggle('hide', inRoom);
+  live.classList.toggle('hide', !inRoom);
+  if(!inRoom){
+    if(dot) dot.className='dotc wait';
+    if(stat) stat.textContent='点「创建房间」或输入房间码';
+    return;
+  }
+
+  var codeEl=document.getElementById('qCode');
+  if(codeEl) codeEl.textContent=NQ.code||'------';
+  var nmM=document.getElementById('qNmMine'), nmO=document.getElementById('qNmOpp');
+  if(nmM) nmM.textContent=NQ.myName||'我';
+  if(nmO) nmO.textContent=NQ.oppName|| (NQ.role==='host'?'等待加入…':'连接中…');
+
+  if(dot) dot.className='dotc'+(NQ.ready?'':' wait');
+  if(stat){
+    if(!MQB.up) stat.textContent='连接中…';
+    else if(!NQ.ready) stat.textContent=(NQ.role==='host'?'等待对方加入…':'正在进入房间…');
+    else stat.textContent='对手已加入'+(DQ.done?'':' · 先掷骰子定先手');
+  }
+
+  var mineEl=document.getElementById('qDiceMine'), oppEl=document.getElementById('qDiceOpp'), resEl=document.getElementById('qDiceRes');
+  var myKey=(NQ.role==='host')?'h':'g', opKey=(NQ.role==='host')?'g':'h';
+  var myV=DQ[myKey], opV=DQ[opKey];
+  if(mineEl && !DQ.rolling) mineEl.textContent = myV?myV:'?';
+  if(oppEl) oppEl.textContent = opV?opV:'?';
+  var lblM=document.getElementById('qDiceMyLbl'), lblO=document.getElementById('qDiceOppLbl');
+  if(lblM) lblM.textContent=NQ.myName||'我';
+  if(lblO) lblO.textContent=NQ.oppName||'对方';
+
+  if(resEl){
+    if(DQ.done){
+      var iWin = (DQ.w===NQ.role);
+      resEl.textContent = (iWin?'你':'对方')+'点数大，'+(iWin?('你执'+(mySide()==='r'?'红':'黑')+'先行'):'对方执红先行');
+    } else if(DQ.h&&DQ.h===DQ.g){
+      resEl.textContent='都是 '+DQ.h+' 点，重掷';
+    } else if(myV && !opV){
+      resEl.textContent='你掷了 '+myV+' 点，等对方';
+    } else if(!myV && opV){
+      resEl.textContent='对方掷了 '+opV+' 点，等你';
+    } else {
+      resEl.textContent='点数大的执红先行';
+    }
+  }
+  var btn=document.getElementById('qBtnDice');
+  if(btn) btn.disabled = DQ.done || !NQ.ready || !MQB.up || !!DQ[myKey] || DQ.rolling;
+  updateTurnUI();
+}
+
+/* ---------- 昵称 ---------- */
+function setNameQ(){
+  var inp=document.getElementById('qInpName');
+  if(!inp) return;
+  var raw=cleanName(inp.value);
+  if(raw && nameHasRare(raw)){ inp.value=NQ.myName||''; qToast('昵称只能用常用简体汉字'); return; }
+  if(raw && nameBad(raw)===1){ inp.value=NQ.myName||''; qToast('昵称里有不适合的词，换一个'); return; }
+  if(raw && nameBad(raw)===2){ inp.value=NQ.myName||''; qToast('昵称里有不适合的词，换一个'); return; }
+  if(raw && nameBad(raw)===3){ inp.value=NQ.myName||''; qToast('昵称里有不适合的词，换一个'); return; }
+  var v=safeName(inp.value);
+  if(!v){ inp.value=NQ.myName||''; qToast('昵称不合法，换一个'); return; }
+  NQ.myName=v;
+  try{ localStorage.setItem('qc_name', v); }catch(e){}
+  inp.value=v;
+  renderNet();
+  if(NQ.inRoom && NQ.ready){
+    if(NQ.role==='host') broadcast();
+    else MQB.send({t:'name', nm:v});
+  }
+  qToast('昵称已保存');
+}
+
+/* ---------- 联机按钮绑定 ---------- */
+function bootNet(){
+  var el;
+  el=document.getElementById('qBtnCreate'); if(el) el.addEventListener('click', function(){ createRoom(); });
+  el=document.getElementById('qBtnJoin'); if(el) el.addEventListener('click', function(){
+    joinRoom(document.getElementById('qInpCode').value);
+  });
+  el=document.getElementById('qInpCode'); if(el) el.addEventListener('keydown', function(e){
+    if(e.key==='Enter') joinRoom(el.value);
+  });
+  el=document.getElementById('qBtnLeave'); if(el) el.addEventListener('click', function(){
+    leaveRoom(false);
+  });
+  el=document.getElementById('qBtnCopy'); if(el) el.addEventListener('click', function(){
+    var t=NQ.code||'';
+    if(!t) return;
+    try{
+      if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t);
+      else { var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); }
+      qToast('房间码已复制');
+    }catch(e){ qToast('复制失败，请手动记下：'+t); }
+  });
+  el=document.getElementById('qBtnDice'); if(el) el.addEventListener('click', function(){ rollDice(); });
+  el=document.getElementById('qBtnName'); if(el) el.addEventListener('click', setNameQ);
+  el=document.getElementById('qInpName'); if(el) el.addEventListener('keydown', function(e){
+    if(e.key==='Enter'){ el.blur(); setNameQ(); }
+  });
+  el=document.getElementById('qAskYes'); if(el) el.addEventListener('click', function(){ answerAsk(true); });
+  el=document.getElementById('qAskNo'); if(el) el.addEventListener('click', function(){ answerAsk(false); });
+
+  try{
+    var saved=localStorage.getItem('qc_name');
+    if(saved && safeName(saved)) NQ.myName=safeName(saved);
+  }catch(e){}
+  if(!NQ.myName) NQ.myName=defaultName();
+  var inp=document.getElementById('qInpName'); if(inp) inp.value=NQ.myName;
+  renderNet();
+}
+
 /* ---------- 模块启动 ---------- */
 var booted=false;
 function bootChess(){
@@ -2505,25 +3236,34 @@ function bootChess(){
     onTap(e.clientX-rect.left, e.clientY-rect.top);
   });
 
-  document.getElementById('qModeAi').addEventListener('click', function(){
-    if(MODE==='ai') return;
-    MODE='ai';
-    this.classList.add('on'); document.getElementById('qModePvp').classList.remove('on');
-    newGame();
-  });
-  document.getElementById('qModePvp').addEventListener('click', function(){
-    if(MODE==='pvp') return;
-    MODE='pvp';
-    this.classList.add('on'); document.getElementById('qModeAi').classList.remove('on');
-    newGame();
-  });
+  document.getElementById('qModeAi').addEventListener('click', function(){ setMode('ai'); });
+  document.getElementById('qModePvp').addEventListener('click', function(){ setMode('pvp'); });
+  document.getElementById('qModeNet').addEventListener('click', function(){ setMode('net'); });
   document.getElementById('qNew').addEventListener('click', newGame);
   document.getElementById('qUndo').addEventListener('click', undo);
   document.getElementById('qBack').addEventListener('click', function(){ showStart(); });
 
+  bootNet();
+
   window.addEventListener('resize', function(){
     if(document.getElementById('appChess').classList.contains('on')){ layout(); draw(); }
   });
+}
+
+function setMode(m){
+  if(MODE===m){ renderNet(); return; }
+  if(MODE==='net' && m!=='net'){ leaveRoom(false); }
+  MODE=m;
+  var ids={ai:'qModeAi', pvp:'qModePvp', net:'qModeNet'};
+  for(var k in ids){ var b=document.getElementById(ids[k]); if(b) b.classList.toggle('on', k===m); }
+  var ttl=document.getElementById('qTtl');
+  if(ttl) ttl.innerHTML='中国象棋 <i>·</i> '+(m==='ai'?'人机':(m==='pvp'?'双人':'联机'));
+  var fl=document.getElementById('qFoldLv');
+  if(fl) fl.style.display = (m==='net') ? 'none' : '';
+  newGame();
+  renderNet();
+  updateTurnUI();
+  draw();
 }
 
 /* ---------- 选择棋种 ---------- */
