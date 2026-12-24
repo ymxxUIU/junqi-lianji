@@ -192,6 +192,13 @@
     background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 10px;cursor:pointer;line-height:1}
   #appJunqi header .switchBtn:active{transform:translateY(1px)}
 
+  /* 象棋头部：返回按钮 */
+  #appChess header .ttl{margin-right:auto}
+  #appChess header .switchBtn{flex:0 0 auto;font-family:inherit;font-size:11.5px;font-weight:700;color:var(--sub);
+    background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 10px;cursor:pointer;line-height:1;
+    margin-right:8px}
+  #appChess header .switchBtn:active{transform:translateY(1px)}
+
   /* ===== 象棋 ===== */
   #appChess{display:none}
   #appChess.on{display:flex}
@@ -320,6 +327,7 @@
 
 <div class="app" id="appChess">
   <header>
+    <button class="switchBtn" id="qBackTop" type="button">‹ 返回</button>
     <div class="ttl" id="qTtl">中国象棋 <i>·</i> 人机</div>
     <div class="pill"><span class="dotc" id="qDot"></span><b id="qTurnTxt">红方走棋</b></div>
   </header>
@@ -1339,7 +1347,7 @@ function setName(){
   var v=safeName(inp.value);
   if(!v){ inp.value=S.net.myName||''; toast(T().nickBad); return; }
   S.net.myName=v;
-  try{ localStorage.setItem('jq_name', v); }catch(e){}
+  try{ localStorage.setItem('qi_name', v); }catch(e){}
   inp.value=v;
   renderNet(); render();
   if(S.net.inRoom && S.net.ready){
@@ -1990,13 +1998,21 @@ function buildOpts(){
   });
 }
 
+/* 供象棋模块同步昵称：传空则从共享存储读取 */
+window.__qiSyncName=function(v){
+  var nm=safeName(v||localStorage.getItem('qi_name')||'');
+  if(!nm) return;
+  S.net.myName=nm;
+  var inp=document.getElementById('inpName'); if(inp) inp.value=nm;
+  try{ renderNet(); }catch(e){}
+};
 /* ================= 启动 ================= */
 try{ var l=localStorage.getItem('jq_lang'); if(l && L[l]) S.lang=l; }catch(e){}
 try{ var v=parseInt(localStorage.getItem('jq_level'),10); if(v>=1&&v<=4) S.level=v; }catch(e){}
 try{
-  var saved=safeName(localStorage.getItem('jq_name'));
+  var saved=safeName(localStorage.getItem('qi_name'));
   S.net.myName = saved || defaultName();
-  localStorage.setItem('jq_name', S.net.myName);
+  localStorage.setItem('qi_name', S.net.myName);
 }catch(e){ if(!S.net.myName) S.net.myName=defaultName(); }
 buildOpts();
 renderNet();
@@ -3164,7 +3180,8 @@ function setNameQ(){
   var v=safeName(inp.value);
   if(!v){ inp.value=NQ.myName||''; qToast('昵称不合法，换一个'); return; }
   NQ.myName=v;
-  try{ localStorage.setItem('qc_name', v); }catch(e){}
+  try{ localStorage.setItem('qi_name', v); }catch(e){}
+  try{ if(window.__qiSyncName) window.__qiSyncName(v); }catch(e){}
   inp.value=v;
   renderNet();
   if(NQ.inRoom && NQ.ready){
@@ -3205,11 +3222,21 @@ function bootNet(){
   el=document.getElementById('qAskNo'); if(el) el.addEventListener('click', function(){ answerAsk(false); });
 
   try{
-    var saved=localStorage.getItem('qc_name');
+    var saved=localStorage.getItem('qi_name') || localStorage.getItem('qc_name');
     if(saved && safeName(saved)) NQ.myName=safeName(saved);
   }catch(e){}
   if(!NQ.myName) NQ.myName=defaultName();
   var inp=document.getElementById('qInpName'); if(inp) inp.value=NQ.myName;
+  renderNet();
+}
+
+/* 从共享昵称刷新（军棋那边改名后回来也能同步） */
+function refreshNameFromStore(){
+  var sv='';
+  try{ sv=safeName(localStorage.getItem('qi_name')||localStorage.getItem('qc_name')); }catch(e){}
+  if(!sv || sv===NQ.myName) return;
+  NQ.myName=sv;
+  var inp=document.getElementById('qInpName'); if(inp) inp.value=sv;
   renderNet();
 }
 
@@ -3242,6 +3269,7 @@ function bootChess(){
   document.getElementById('qNew').addEventListener('click', newGame);
   document.getElementById('qUndo').addEventListener('click', undo);
   document.getElementById('qBack').addEventListener('click', function(){ showStart(); });
+  var bkt=document.getElementById('qBackTop'); if(bkt) bkt.addEventListener('click', function(){ showStart(); });
 
   bootNet();
 
@@ -3277,12 +3305,14 @@ function showJunqi(){
   if(startEl) startEl.style.display='none';
   if(appCEl) appCEl.classList.remove('on');
   if(appJEl) appJEl.style.display='flex';
+  try{ if(window.__qiSyncName) window.__qiSyncName(''); }catch(e){}
 }
 function showChess(){
   if(startEl) startEl.style.display='none';
   if(appJEl) appJEl.style.display='none';
   if(appCEl) appCEl.classList.add('on');
   bootChess();
+  try{ refreshNameFromStore(); }catch(e){}
 }
 
 function boot(){
@@ -3320,6 +3350,7 @@ else boot();
 
 })();
 </script>
+
 
 </body>
 </html>
