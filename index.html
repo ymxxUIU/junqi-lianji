@@ -285,16 +285,16 @@
             <b id="nmMine">—</b><span class="dvs">VS</span><b id="nmOpp">—</b>
           </div>
           <div class="nstat"><span class="dotc wait" id="netDot"></span><span id="netStat">连接中…</span></div>
-          <div class="dicebox" id="diceBox">
-            <div class="dicerow">
-              <div class="dside"><span class="who" id="diceMyLbl">我</span><div class="dface empty" id="diceMine">?</div></div>
-              <span class="dvs">VS</span>
-              <div class="dside"><div class="dface empty" id="diceOpp">?</div><span class="who" id="diceOppLbl">对方</span></div>
-            </div>
-            <div class="dres" id="diceRes"></div>
-            <button class="mini" id="btnDice">掷骰子</button>
-          </div>
           <button class="mini" id="btnLeave" style="width:100%">离开房间</button>
+        </div>
+        <div class="dicebox hide" id="diceBox">
+          <div class="dicerow">
+            <div class="dside"><span class="who" id="diceMyLbl">我</span><div class="dface empty" id="diceMine">?</div></div>
+            <span class="dvs">VS</span>
+            <div class="dside"><div class="dface empty" id="diceOpp">?</div><span class="who" id="diceOppLbl">对方</span></div>
+          </div>
+          <div class="dres" id="diceRes"></div>
+          <button class="mini" id="btnDice">掷骰子</button>
         </div>
       </div>
 
@@ -334,7 +334,7 @@
     <button class="pick" id="pickChess">
       <span class="ic">🀄</span>
       <span class="nm">中国象棋</span>
-      <span class="ds">标准 9×10 棋盘，车马炮兵卒全套规则：马蹩腿、象塞眼、炮翻山、兵过河、将帅照面。支持人机、双人同屏，以及联机对战。</span>
+      <span class="ds">标准 9×10 棋盘，车马炮兵卒全套规则：马蹩腿、象塞眼、炮翻山、兵过河、将帅照面。支持人机与联机对战。</span>
       <span class="go">进入 →</span>
     </button>
   </div>
@@ -359,7 +359,6 @@
       <div class="netcard">
         <div class="seg">
           <button id="qModeAi" class="on">人机</button>
-          <button id="qModePvp">双人</button>
           <button id="qModeNet">联机</button>
         </div>
         <div class="nrow" id="qNameRow" style="display:none">
@@ -383,16 +382,16 @@
             <b id="qNmMine">—</b><span class="dvs">VS</span><b id="qNmOpp">—</b>
           </div>
           <div class="nstat"><span class="dotc wait" id="qNetDot"></span><span id="qNetStat">连接中…</span></div>
-          <div class="dicebox">
-            <div class="dicerow">
-              <div class="dside"><span class="who" id="qDiceMyLbl">我</span><div class="dface empty" id="qDiceMine">?</div></div>
-              <span class="dvs">VS</span>
-              <div class="dside"><div class="dface empty" id="qDiceOpp">?</div><span class="who" id="qDiceOppLbl">对方</span></div>
-            </div>
-            <div class="dres" id="qDiceRes"></div>
-            <button class="mini" id="qBtnDice" style="width:100%">掷骰子</button>
-          </div>
           <button class="mini" id="qBtnLeave" style="width:100%">离开房间</button>
+        </div>
+        <div class="dicebox hide" id="qDiceBox">
+          <div class="dicerow">
+            <div class="dside"><span class="who" id="qDiceMyLbl">我</span><div class="dface empty" id="qDiceMine">?</div></div>
+            <span class="dvs">VS</span>
+            <div class="dside"><div class="dface empty" id="qDiceOpp">?</div><span class="who" id="qDiceOppLbl">对方</span></div>
+          </div>
+          <div class="dres" id="qDiceRes"></div>
+          <button class="mini" id="qBtnDice" style="width:100%">掷骰子</button>
         </div>
         <div class="nstat"><span class="dotc" id="qState"></span><span id="qInfo">你执红先行</span></div>
       </div>
@@ -414,6 +413,7 @@
           <b>走子</b>：帅/将走宫格一步；仕/士斜走一步不出宫；相/象走田字不过河、塞象眼不能走；马走日、蹩马腿不能走；车直行任意格；炮走子同车、吃子必须隔一子；兵/卒过河前只进不退，过河后可横走。<br>
           <b>胜负</b>：将死或困毙（无子可动）即负；将帅不能在同一直线照面。<br>
           <b>操作</b>：点自己的子选中，再点目标格落子。绿点为可走，红圈为可吃。<br>
+          <b>先手</b>：人机和联机都可以掷骰子定先手（点数大的执红先行）；人机不掷就是你先手。<br>
           <b>联机</b>：创建房间后把 6 位房间码发给朋友，他输入即可进来；双方各掷一次骰子，点数大的执红先行；悔棋和新局都要对方点「同意」。
         </div>
       </details>
@@ -474,7 +474,7 @@ var L={
   mineNo:'地雷不能移动', flagNo:'军旗不能移动',
   diagNo:'斜着一格走不过去，只有进出营盘才能斜走',
   rollDice:'掷骰子', rollFirst:'先掷骰子，点数大的先翻', diceRolled:'已掷出，等对方…', diceTie:'点数相同，重新掷',
-  diceYouFirst:'你大，你先翻', diceOppFirst:'对方大，对方先翻', diceBig:'大', diceSmall:'小',
+  diceYouFirst:'你大，你先翻', diceOppFirst:'对方大，对方先翻', diceAiFirst:'电脑大，电脑先翻', aiDiceTip:'掷骰子定谁先翻；不掷就是你先', diceBig:'大', diceSmall:'小',
   replay:'复盘', rpExit:'退出', rpBusy:'正在复盘，先退出才能下棋', rpNone:'还没有可复盘的步骤',
   rpLocked:'这局还没结束，结束后才能复盘',
   askRestart:function(w){ return w+' 请求开始新局，同意吗？'; }, askUndo:function(w){ return w+' 请求悔棋，同意吗？'; },
@@ -519,7 +519,7 @@ var L={
   mineNo:'Mines cannot move', flagNo:'The flag cannot move',
   diagNo:'Diagonal steps only work into or out of a camp',
   rollDice:'Roll dice', rollFirst:'Roll the dice — higher number flips first', diceRolled:'Rolled — waiting for the opponent…', diceTie:'Same roll — go again',
-  diceYouFirst:'You rolled higher — you flip first', diceOppFirst:'Opponent rolled higher — they flip first', diceBig:'High', diceSmall:'Low',
+  diceYouFirst:'You rolled higher — you flip first', diceOppFirst:'Opponent rolled higher — they flip first', diceAiFirst:'AI rolled higher — AI flips first', aiDiceTip:'Roll to decide who flips first; skip and you go first', diceBig:'High', diceSmall:'Low',
   replay:'Replay', rpExit:'Exit', rpBusy:'Exit replay first to keep playing', rpNone:'No moves to replay yet',
   rpLocked:'Available only after the game ends',
   askRestart:function(w){ return w+' asks for a new game — accept?'; }, askUndo:function(w){ return w+' asks to take back a move — accept?'; },
@@ -564,7 +564,7 @@ var L={
   mineNo:'地雷は動かせません', flagNo:'軍旗は動かせません',
   diagNo:'斜め1マスは進めません（行営への出入りのみ可）',
   rollDice:'サイコロ', rollFirst:'サイコロを振って先手を決めます（大きい方が先）', diceRolled:'振りました。相手を待っています…', diceTie:'同じ目、振り直し',
-  diceYouFirst:'あなたが大きい。あなたが先攻', diceOppFirst:'相手が大きい。相手が先攻', diceBig:'大', diceSmall:'小',
+  diceYouFirst:'あなたが大きい。あなたが先攻', diceOppFirst:'相手が大きい。相手が先攻', diceAiFirst:'CPUが大きい。CPUが先攻', aiDiceTip:'サイコロで先手を決めます（振らない場合はあなたが先）', diceBig:'大', diceSmall:'小',
   replay:'リプレイ', rpExit:'終了', rpBusy:'リプレイ中です。終了すると打てます', rpNone:'まだ再生できる手がありません',
   rpLocked:'対局が終わるとリプレイできます',
   askRestart:function(w){ return w+' が新しい対局を希望しています。承認しますか？'; }, askUndo:function(w){ return w+' が待ったを希望しています。承認しますか？'; },
@@ -1600,7 +1600,42 @@ function resolveDice(){
   S.turnSeat = d.w;
   addLog({k:'diceWin', seat:d.w, a:(d.w===0?d.h:d.g), b:(d.w===0?d.g:d.h)});
 }
+function rollDiceAi(){
+  var d=S.dice;
+  if(!d || d.done || d.h || d.g || d._rolling) return;
+  d._rolling=true;
+  var el=document.getElementById('diceMine'), eo=document.getElementById('diceOpp'), btn=document.getElementById('btnDice');
+  if(btn) btn.disabled=true;
+  var iv=setInterval(function(){
+    if(el){ el.textContent = 1+Math.floor(Math.random()*6); el.className='dface roll'; }
+  }, 65);
+  setTimeout(function(){
+    clearInterval(iv);
+    if(S.mode!=='ai' || !S.dice._rolling) return;
+    var v=1+Math.floor(Math.random()*6);
+    d.h=v;
+    if(el){ el.textContent=v; el.className='dface'; }
+    var iv2=setInterval(function(){
+      if(eo){ eo.textContent = 1+Math.floor(Math.random()*6); eo.className='dface roll'; }
+    }, 65);
+    setTimeout(function(){
+      clearInterval(iv2);
+      if(S.mode!=='ai' || !S.dice._rolling) return;
+      var w=1+Math.floor(Math.random()*6);
+      d.g=w; d._rolling=false;
+      if(eo){ eo.textContent=w; eo.className='dface'; }
+      resolveDice();
+      render();
+      if(d.done && d.w===1 && S.phase==='play'){
+        setTimeout(function(){
+          if(S.mode==='ai' && S.phase==='play' && S.turnSeat===1 && !S.busy) scheduleAI();
+        }, 950);
+      }
+    }, 620);
+  }, 620);
+}
 function rollDice(){
+  if(S.mode==='ai'){ render(); rollDiceAi(); return; }
   if(S.mode!=='net' || !S.net.inRoom || !S.net.ready || !S.net.up) { toast(T().waitOpp); return; }
   if(S.dice.done) return;
   var myKey = (S.net.role==='host') ? 'h' : 'g';
@@ -1770,28 +1805,36 @@ function renderNet(){
 function paintDice(){
   var t=T(), box=document.getElementById('diceBox');
   if(!box) return;
+  var inNet = (S.mode==='net' && S.net.inRoom);
+  var inAi = (S.mode==='ai');
+  if(inNet){ box.classList.remove('hide'); }
+  else if(inAi && !RP && (S.flips|0)===0){ box.classList.remove('hide'); }
+  else { box.classList.add('hide'); return; }
   var d=S.dice||{h:0,g:0,done:false,w:-1};
   var mine=(S.seat===0? d.h : d.g), opp=(S.seat===0? d.g : d.h);
   document.getElementById('diceMyLbl').textContent=t.you;
-  document.getElementById('diceOppLbl').textContent=t.rival;
+  document.getElementById('diceOppLbl').textContent=inAi? t.ai : t.rival;
   setFace(document.getElementById('diceMine'), mine, d.done && mine>opp);
   setFace(document.getElementById('diceOpp'),  opp,  d.done && opp>mine);
   var res=document.getElementById('diceRes');
   if(d.done){
-    if(d.w===S.seat){ res.textContent=t.diceYouFirst; res.className='dres win'; }
+    if(inAi){
+      if(d.w===0){ res.textContent=t.diceYouFirst; res.className='dres win'; }
+      else { res.textContent=t.diceAiFirst; res.className='dres lose'; }
+    } else if(d.w===S.seat){ res.textContent=t.diceYouFirst; res.className='dres win'; }
     else { res.textContent=t.diceOppFirst; res.className='dres lose'; }
   } else {
     var last=S.log[S.log.length-1];
     if(!mine && !opp && last && last.k==='diceTie'){ res.textContent=t.diceTie; res.className='dres'; }
-    else if(mine && !opp){ res.textContent=t.diceRolled; res.className='dres'; }
+    else if(mine && !opp){ res.textContent=inAi? t.rollFirst : t.diceRolled; res.className='dres'; }
+    else if(inAi && !mine && !opp){ res.textContent=t.aiDiceTip; res.className='dres'; }
     else if(opp && !mine){ res.textContent=t.rollFirst; res.className='dres'; }
     else { res.textContent=t.rollFirst; res.className='dres'; }
   }
   var btn=document.getElementById('btnDice');
   btn.textContent=t.rollDice;
-  btn.disabled = !!d.done || !!mine;
+  btn.disabled = !!d.done || !!mine || !!d._rolling;
   btn.style.display = d.done ? 'none' : '';
-  if(d.done) box.classList.remove('hide');
 }
 function setFace(el, v, hi){
   var prev=el.getAttribute('data-v')||'';
@@ -2143,6 +2186,7 @@ var INIT=[
 
 var B=INIT.slice(), TURN='r', SEL=-1, LEGAL=[], HIST=[], LAST=null,
     OVER=false, MODE='ai', LV=3, THINKING=false, HUMAN='r', CAPFX=null;
+var ADQ={h:0,g:0,done:false,w:'',rolling:false}, FLIPQ=false;   // 人机掷骰子 / 人机执黑时翻转棋盘
 
 /* ---------- 基础工具 ---------- */
 function ix(r,c){ return r*9+c; }
@@ -2358,8 +2402,8 @@ function layout(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   CELL=cell; MG=mg; CSSW=w; CSSH=h;
 }
-function px(c){ return MG+c*CELL; }
-function py(r){ return MG+r*CELL; }
+function px(c){ return MG+(FLIPQ? (8-c) : c)*CELL; }
+function py(r){ return MG+(FLIPQ? (9-r) : r)*CELL; }
 
 function draw(){
   if(!ctx) return;
@@ -2543,10 +2587,12 @@ function newGame(){
     return;
   }
   B=INIT.slice(); TURN='r'; SEL=-1; LEGAL=[]; HIST=[]; LAST=null; OVER=false; THINKING=false; WINNER=null;
+  HUMAN='r'; FLIPQ=false; ADQ={h:0,g:0,done:false,w:'',rolling:false};
   LOGQ=[];
   if(logEl) logEl.innerHTML='';
   if(MODE==='net'){ setInfo('掷骰子定先手','wait'); logLine('<span class="hl">联机对战</span> · 创建或加入房间后掷骰子定先手'); }
-  else { setInfo(MODE==='ai' ? '你执红先行' : '红方先行', ''); logLine('<span class="hl">新局开始</span> · '+(MODE==='ai'?'人机对战':'双人同屏')); }
+  else if(MODE==='ai'){ setInfo('你执红先行',''); logLine('<span class="hl">新局开始</span> · 人机对战'); }
+  else { setInfo('红方先行', ''); logLine('<span class="hl">新局开始</span> · 双人同屏'); }
   updateTurnUI();
   draw();
 }
@@ -2564,6 +2610,7 @@ function updateTurnUI(){
     turnEl.textContent = OVER ? '对局结束' : txt;
   }
   if(dotEl) dotEl.className = 'dotc ' + (TURN==='r'?'red':'blk');
+  if(typeof renderDice==='function') renderDice();
 }
 function doMove(mv){
   var cap=B[mv.t];
@@ -2644,6 +2691,7 @@ function onTap(x,y){
   if(!canPlayTurn()) return;
   var c=Math.round((x-MG)/CELL), r=Math.round((y-MG)/CELL);
   if(!inside(r,c)) return;
+  if(FLIPQ){ r=9-r; c=8-c; }
   if(Math.abs(x-px(c))>CELL*0.55 || Math.abs(y-py(r))>CELL*0.55) return;
   var i=ix(r,c), p=B[i];
   if(SEL>=0){
@@ -3205,7 +3253,52 @@ function resolveDice(){
 }
 var QD_ResetGuest=false;
 
+function rollDiceAi(){
+  if(MODE!=='ai' || OVER || HIST.length>0) return;
+  if(ADQ.done || ADQ.rolling) return;
+  ADQ.rolling=true;
+  ADQ._tie=0;
+  var el=document.getElementById('qDiceMine'), eo=document.getElementById('qDiceOpp'), btn=document.getElementById('qBtnDice');
+  if(btn) btn.disabled=true;
+  var iv=setInterval(function(){ if(el){ el.textContent=1+Math.floor(Math.random()*6); el.className='dface roll'; } }, 65);
+  setTimeout(function(){
+    clearInterval(iv);
+    if(MODE!=='ai' || !ADQ.rolling) return;
+    var v=1+Math.floor(Math.random()*6);
+    ADQ.h=v;
+    if(el){ el.textContent=v; el.className='dface'; }
+    var iv2=setInterval(function(){ if(eo){ eo.textContent=1+Math.floor(Math.random()*6); eo.className='dface roll'; } }, 65);
+    setTimeout(function(){
+      clearInterval(iv2);
+      if(MODE!=='ai' || !ADQ.rolling) return;
+      var w=1+Math.floor(Math.random()*6);
+      ADQ.g=w; ADQ.rolling=false;
+      if(eo){ eo.textContent=w; eo.className='dface'; }
+      if(v===w){
+        ADQ.h=0; ADQ.g=0; ADQ._tie=v;
+        logLine('<span class="hl">掷骰子</span> · 都是 '+v+' 点，重掷');
+        updateTurnUI(); draw();
+        return;
+      }
+      ADQ.done=true; ADQ.w = (v>w) ? 'me' : 'ai';
+      HUMAN = (ADQ.w==='me') ? 'r' : 'b';
+      FLIPQ = (HUMAN==='b');
+      B=INIT.slice(); TURN='r'; SEL=-1; LEGAL=[]; HIST=[]; LAST=null; OVER=false; THINKING=false; WINNER=null;
+      LOGQ=[]; if(logEl) logEl.innerHTML='';
+      logLine('<span class="hl">掷骰定先手</span> · 你 '+v+' 点，电脑 '+w+' 点');
+      logLine(ADQ.w==='me' ? '你点数大，你执红先行' : '电脑点数大，电脑执红先行（你执黑）');
+      updateTurnUI(); draw();
+      if(ADQ.w==='ai'){
+        setTimeout(function(){
+          if(MODE==='ai' && !OVER && TURN!==HUMAN && !THINKING) scheduleAi();
+        }, 950);
+      }
+    }, 620);
+  }, 620);
+}
+
 function rollDice(){
+  if(MODE==='ai'){ rollDiceAi(); return; }
   if(MODE!=='net' || !NQ.inRoom || !NQ.ready || !MQB.up){ qToast('等对手进来再掷骰子'); return; }
   if(DQ.done) return;
   var key = (NQ.role==='host') ? 'h' : 'g';
@@ -3266,33 +3359,62 @@ function renderNet(){
     else if(!NQ.ready) stat.textContent=(NQ.role==='host'?'等待对方加入…':'正在进入房间…');
     else stat.textContent='对手已加入'+(DQ.done?'':' · 先掷骰子定先手');
   }
-
-  var mineEl=document.getElementById('qDiceMine'), oppEl=document.getElementById('qDiceOpp'), resEl=document.getElementById('qDiceRes');
-  var myKey=(NQ.role==='host')?'h':'g', opKey=(NQ.role==='host')?'g':'h';
-  var myV=DQ[myKey], opV=DQ[opKey];
-  if(mineEl && !DQ.rolling) mineEl.textContent = myV?myV:'?';
-  if(oppEl) oppEl.textContent = opV?opV:'?';
-  var lblM=document.getElementById('qDiceMyLbl'), lblO=document.getElementById('qDiceOppLbl');
-  if(lblM) lblM.textContent=NQ.myName||'我';
-  if(lblO) lblO.textContent=NQ.oppName||'对方';
-
-  if(resEl){
-    if(DQ.done){
-      var iWin = (DQ.w===NQ.role);
-      resEl.textContent = (iWin?'你':'对方')+'点数大，'+(iWin?('你执'+(mySide()==='r'?'红':'黑')+'先行'):'对方执红先行');
-    } else if(DQ.h&&DQ.h===DQ.g){
-      resEl.textContent='都是 '+DQ.h+' 点，重掷';
-    } else if(myV && !opV){
-      resEl.textContent='你掷了 '+myV+' 点，等对方';
-    } else if(!myV && opV){
-      resEl.textContent='对方掷了 '+opV+' 点，等你';
-    } else {
-      resEl.textContent='点数大的执红先行';
-    }
-  }
-  var btn=document.getElementById('qBtnDice');
-  if(btn) btn.disabled = DQ.done || !NQ.ready || !MQB.up || !!DQ[myKey] || DQ.rolling;
   updateTurnUI();
+}
+
+/* 骰子框：联机和「人机」共用（人机：你 vs 电脑） */
+function renderDice(){
+  var box=document.getElementById('qDiceBox');
+  if(!box) return;
+  var mineEl=document.getElementById('qDiceMine'), oppEl=document.getElementById('qDiceOpp'), resEl=document.getElementById('qDiceRes');
+  var lblM=document.getElementById('qDiceMyLbl'), lblO=document.getElementById('qDiceOppLbl');
+  var btn=document.getElementById('qBtnDice');
+  if(MODE==='net'){
+    if(!NQ.inRoom){ box.classList.add('hide'); return; }
+    box.classList.remove('hide');
+    var myKey=(NQ.role==='host')?'h':'g', opKey=(NQ.role==='host')?'g':'h';
+    var myV=DQ[myKey], opV=DQ[opKey];
+    if(mineEl && !DQ.rolling) mineEl.textContent = myV?myV:'?';
+    if(oppEl) oppEl.textContent = opV?opV:'?';
+    if(lblM) lblM.textContent=NQ.myName||'我';
+    if(lblO) lblO.textContent=NQ.oppName||'对方';
+    if(resEl){
+      if(DQ.done){
+        var iWin = (DQ.w===NQ.role);
+        resEl.textContent = (iWin?'你':'对方')+'点数大，'+(iWin?('你执'+(mySide()==='r'?'红':'黑')+'先行'):'对方执红先行');
+      } else if(DQ.h&&DQ.h===DQ.g){
+        resEl.textContent='都是 '+DQ.h+' 点，重掷';
+      } else if(myV && !opV){
+        resEl.textContent='你掷了 '+myV+' 点，等对方';
+      } else if(!myV && opV){
+        resEl.textContent='对方掷了 '+opV+' 点，等你';
+      } else {
+        resEl.textContent='点数大的执红先行';
+      }
+    }
+    if(btn) btn.disabled = DQ.done || !NQ.ready || !MQB.up || !!DQ[myKey] || DQ.rolling;
+  } else if(MODE==='ai'){
+    if(OVER || HIST.length>0){ box.classList.add('hide'); return; }
+    box.classList.remove('hide');
+    if(mineEl && !ADQ.rolling) mineEl.textContent = ADQ.h?ADQ.h:'?';
+    if(oppEl) oppEl.textContent = ADQ.g?ADQ.g:'?';
+    if(lblM) lblM.textContent='你';
+    if(lblO) lblO.textContent='电脑';
+    if(resEl){
+      if(ADQ.done){
+        resEl.textContent = (ADQ.w==='me') ? '你点数大，执红先行' : '电脑点数大，电脑执红先行';
+      } else if(!ADQ.h && !ADQ.g && ADQ._tie){
+        resEl.textContent='都是 '+ADQ._tie+' 点，重掷';
+      } else if(ADQ.h && !ADQ.g){
+        resEl.textContent='你掷了 '+ADQ.h+' 点，等电脑…';
+      } else {
+        resEl.textContent='掷骰子定先手；不掷就是你先手';
+      }
+    }
+    if(btn) btn.disabled = ADQ.done || ADQ.rolling;
+  } else {
+    box.classList.add('hide');
+  }
 }
 
 /* ---------- 昵称 ---------- */
@@ -3391,7 +3513,6 @@ function bootChess(){
   });
 
   document.getElementById('qModeAi').addEventListener('click', function(){ setMode('ai'); });
-  document.getElementById('qModePvp').addEventListener('click', function(){ setMode('pvp'); });
   document.getElementById('qModeNet').addEventListener('click', function(){ setMode('net'); });
   document.getElementById('qNew').addEventListener('click', newGame);
   document.getElementById('qUndo').addEventListener('click', undo);
@@ -3406,13 +3527,14 @@ function bootChess(){
 }
 
 function setMode(m){
+  if(m==='pvp') return;                    // 双人同屏已取消
   if(MODE===m){ renderNet(); return; }
   if(MODE==='net' && m!=='net'){ leaveRoom(false); }
   MODE=m;
-  var ids={ai:'qModeAi', pvp:'qModePvp', net:'qModeNet'};
+  var ids={ai:'qModeAi', net:'qModeNet'};
   for(var k in ids){ var b=document.getElementById(ids[k]); if(b) b.classList.toggle('on', k===m); }
   var ttl=document.getElementById('qTtl');
-  if(ttl) ttl.innerHTML='中国象棋 <i>·</i> '+(m==='ai'?'人机':(m==='pvp'?'双人':'联机'));
+  if(ttl) ttl.innerHTML='中国象棋 <i>·</i> '+(m==='ai'?'人机':'联机');
   var fl=document.getElementById('qFoldLv');
   if(fl) fl.style.display = (m==='net') ? 'none' : '';
   newGame();
