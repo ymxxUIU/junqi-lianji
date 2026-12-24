@@ -1310,7 +1310,9 @@ var FXSEEN=0;
 function fxSpawn(i, txt, kind){
   if(!FX || i==null || i<0) return;
   var rc=RC(i), x=CX(rc[1]), y=CY(rc[0])-2;
-  x=Math.min(Math.max(x,42),304);                   // 靠边时往里收，别被裁掉
+  var cjk=String(txt).replace(/ /g,'').length, sp=String(txt).length-cjk;
+  var half=(cjk*20+sp*7)/2+6;                       // 按字数估半宽，靠边时往里收，别被裁掉
+  x=Math.min(Math.max(x,half),346-half);
   var NS='http://www.w3.org/2000/svg';
   var g=document.createElementNS(NS,'g');
   var tx=document.createElementNS(NS,'text');
