@@ -2063,7 +2063,7 @@ var INIT=[
 ];
 
 var B=INIT.slice(), TURN='r', SEL=-1, LEGAL=[], HIST=[], LAST=null,
-    OVER=false, MODE='ai', LV=3, THINKING=false, HUMAN='r';
+    OVER=false, MODE='ai', LV=3, THINKING=false, HUMAN='r', CAPFX=null;
 
 /* ---------- 基础工具 ---------- */
 function ix(r,c){ return r*9+c; }
@@ -2338,11 +2338,27 @@ function draw(){
       if(B[t]){
         ctx.strokeStyle='#c0392b'; ctx.lineWidth=2.4;
         ctx.beginPath(); ctx.arc(px(tc),py(tr),CELL*0.44,0,Math.PI*2); ctx.stroke();
+        drawEatBadge(px(tc),py(tr));            // 「吃」字提示，跟军棋一致
       } else {
         ctx.fillStyle='rgba(79,158,70,.75)';
         ctx.beginPath(); ctx.arc(px(tc),py(tr),CELL*0.12,0,Math.PI*2); ctx.fill();
       }
     }
+  }
+
+  if(CAPFX){
+    var el=Date.now()-CAPFX.t0, k=Math.min(1,el/900), al=1-k;
+    var cr=Math.floor(CAPFX.i/9), cc2=CAPFX.i%9;
+    var fx=px(cc2), fy=py(cr)-CELL*(0.55+0.85*k);
+    ctx.save();
+    ctx.globalAlpha=al;
+    ctx.font='800 '+Math.round(CELL*0.42)+'px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.lineWidth=CELL*0.09; ctx.strokeStyle='rgba(255,255,255,.92)';
+    ctx.strokeText(CAPFX.txt, fx, fy);
+    ctx.fillStyle='#c0392b';
+    ctx.fillText(CAPFX.txt, fx, fy);
+    ctx.restore();
   }
 
   if(!OVER && inCheck(B,TURN)){
@@ -2353,6 +2369,32 @@ function draw(){
     }
   }
 }
+function drawEatBadge(x,y){
+  var w=CELL*0.46, h=CELL*0.34;
+  var bx=x+CELL*0.17, by=y-CELL*0.74;
+  var r=h*0.34;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(bx+r,by); ctx.lineTo(bx+w-r,by); ctx.quadraticCurveTo(bx+w,by,bx+w,by+r);
+  ctx.lineTo(bx+w,by+h-r); ctx.quadraticCurveTo(bx+w,by+h,bx+w-r,by+h);
+  ctx.lineTo(bx+r,by+h); ctx.quadraticCurveTo(bx,by+h,bx,by+h-r);
+  ctx.lineTo(bx,by+r); ctx.quadraticCurveTo(bx,by,bx+r,by);
+  ctx.closePath();
+  ctx.fillStyle='#fff'; ctx.fill();
+  ctx.strokeStyle='#c0392b'; ctx.lineWidth=1.3; ctx.stroke();
+  ctx.fillStyle='#c0392b';
+  ctx.font='700 '+Math.round(CELL*0.27)+'px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('吃', bx+w/2, by+h/2+CELL*0.012);
+  ctx.restore();
+}
+function capAnim(){
+  if(!CAPFX) return;
+  if(Date.now()-CAPFX.t0>950){ CAPFX=null; draw(); return; }
+  draw();
+  requestAnimationFrame(capAnim);
+}
+
 function drawPiece(x,y,p,sel){
   var s=sd(p), rad=CELL*0.42;
   ctx.beginPath(); ctx.arc(x,y+1.5,rad,0,Math.PI*2);
@@ -2455,6 +2497,7 @@ function doMove(mv){
   TURN=otherS(TURN);
   logLine((mover==='r'?'<b style="color:#b8452f">红</b> ':'<b style="color:#33404d">黑</b> ')+txt);
   beep(cap?300:520, cap?0.16:0.09, cap?0.06:0.04, cap?'square':'triangle');
+  if(cap){ CAPFX={i:mv.t, txt:'吃 '+CHAR[cap], t0:Date.now()}; capAnim(); }
 
   var oppMoves=legalMoves(B,TURN);
   var checked=inCheck(B,TURN);
