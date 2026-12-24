@@ -745,7 +745,8 @@ function newGame(){
 }
 
 /* ================= 行动 ================= */
-function addLog(e){ S.log.push(e); if(S.log.length>100) S.log.shift(); }
+var LOGVER=0;   // 战报版本号：每加一条就 +1（战报满 100 条后长度不再变，要靠它判断“有新内容”）
+function addLog(e){ S.log.push(e); if(S.log.length>100) S.log.shift(); LOGVER++; }
 function snapshot(){
   return JSON.stringify({c:S.cells,t:S.turnSeat,sd:S.sides,ph:S.phase,w:S.winner,np:S.noProgress,lg:S.log});
 }
@@ -1463,11 +1464,35 @@ function ensureLayers(){
   if(!STATIC) STATIC=buildStatic();
   SVG.innerHTML=STATIC+'<g id="dyn"></g><g id="hit">'+buildHit()+'</g>';
   DYN=SVG.querySelector('#dyn'); HIT=SVG.querySelector('#hit');
-  DYNSTR=null; FXSEEN=0;
+  DYNSTR=null; FXSEEN=0; FXREF=null; FXLAST='';
 }
 
 /* 吃子飘字：跟象棋同一套——棋盘上飘出「吃 连长」，1.5 秒淡出 */
-var FXSEEN=0;
+var FXSEEN=0, FXREF=null, FXLAST='';
+function fxFromLog(){
+  if(!S.log || !S.log.length){ FXREF=S.log; FXSEEN=0; FXLAST=''; return; }
+  var L=S.log.length, sig=JSON.stringify(S.log[L-1]), from;
+  if(RP){ FXREF=S.log; FXSEEN=L; FXLAST=sig; return; }
+  if(S.log===FXREF && L===FXSEEN){
+    if(sig===FXLAST) return;            // 战报没变
+    from=L-1;                           // 已滚满 100 条（长度不变）：只有最后一条是新的
+  } else if(S.log===FXREF && L>FXSEEN){
+    from=FXSEEN;                        // 正常追加
+  } else {
+    if(sig===FXLAST){ FXREF=S.log; FXSEEN=L; return; }   // 撤销/回退，没新内容
+    from=L-1;                           // 同步状态/换局：只认最新一条
+  }
+  for(var n=from;n<L;n++){
+    var e=S.log[n];
+    if(!e || !e.mv || e.mv.t==null) continue;
+    if(e.k==='eat') fxSpawn(e.mv.t,'吃 '+pieceName(e.pk2),'eat');
+    else if(e.k==='die') fxSpawn(e.mv.t,'被吃','die');
+    else if(e.k==='both') fxSpawn(e.mv.t,'同亡','both');
+    else if(e.k==='clear') fxSpawn(e.mv.t,'排雷','clear');
+    else if(e.k==='flag') fxSpawn(e.mv.t,'夺旗','flag');
+  }
+  FXREF=S.log; FXSEEN=L; FXLAST=sig;
+}
 function fxSpawn(i, txt, kind){
   var host=document.querySelector('.boardBox');
   if(!host || !SVG || i==null || i<0) return;
@@ -1779,8 +1804,8 @@ function setFace(el, v, hi){
 var LOGREF=null, LOGLEN=-1, LOGKEY='';
 function renderLog(){
   var key=(S.seat|0)+S.mode+S.lang+'|'+(S.net.myName||'')+'|'+(S.net.oppName||'');
-  if(LOGREF===S.log && LOGLEN===S.log.length && LOGKEY===key) return;   // 战报没变就不重建 DOM
-  LOGREF=S.log; LOGLEN=S.log.length; LOGKEY=key;
+  if(LOGREF===S.log && LOGLEN===LOGVER && LOGKEY===key) return;   // 战报没变就不重建 DOM
+  LOGREF=S.log; LOGLEN=LOGVER; LOGKEY=key;
   var t=T(), box=document.getElementById('log'), out='';
   for(var i=0;i<S.log.length;i++){
     var e=S.log[i], txt='', cls='';
